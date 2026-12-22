@@ -1,8 +1,12 @@
 # Hours
 
+[Open Hours](https://dennismo.github.io/hours/) · [See the whole day](https://dennismo.github.io/hours/#day)
+
 Wallpapers by Dennis Mo, set across one day by the light in them. The page shows the photo for the visitor's current time and takes its colors from it.
 
 Plain HTML, CSS and JavaScript. There is nothing to build or install.
+
+Use **Earlier** and **Later**, the arrow keys or a swipe to move between photographs. Drag the time scale to explore the day. **Copy link** shares the current photograph even when the viewer is following your clock.
 
 ## Run it
 
@@ -13,6 +17,10 @@ python3 -m http.server
 ```
 
 To put it online, upload the folder as it is. Every path is relative, so it works at the root of a domain or in a subfolder.
+
+## Publishing
+
+GitHub Pages serves the root of the `main` branch. To move the site, update the canonical and social URLs in `index.html`, the links here and both wallpaper links on the home page. The original JPEG paths can stay unchanged.
 
 ## Change a time or a color
 

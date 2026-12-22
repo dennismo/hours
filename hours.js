@@ -26,7 +26,8 @@
   let view, held, index;   // 'now' or 'day'; the minute being held, or null to follow the clock; the photo showing
 
   const read = () => {
-    const id = decodeURIComponent(location.hash.slice(1));
+    let id = '';
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch { /* Unknown address. Follow the clock. */ }
     const i = photos.findIndex((p) => p.id === id);
     view = id === 'day' ? 'day' : 'now';
     held = i < 0 ? null : photos[i].start;
@@ -69,7 +70,7 @@
       layers.set(p.id, layer);
 
       try { await layer.firstChild.decode(); } catch { /* keep going: the large file may still load */ }
-      if (photos[index] !== p) return;
+      if (photos[index] !== p || view !== 'now') return;
       for (const other of layers.values()) other.classList.toggle('on', other === layer);
       for (const [id, old] of layers) {
         if (layers.size <= 8) break;
@@ -79,6 +80,7 @@
 
       clearTimeout(settle);
       settle = setTimeout(async () => {
+        if (view !== 'now' || photos[index] !== p) return;
         if (layer.childElementCount < 2) {
           const img = new Image();
           img.alt = '';
@@ -86,7 +88,7 @@
           try { await img.decode(); } catch { return; }
           if (layer.childElementCount < 2) layer.append(img);
         }
-        if (photos[index] === p) [1, count - 1].forEach((d) => { new Image().src = large(photos[(index + d) % count]); });
+        if (!navigator.connection?.saveData && view === 'now' && photos[index] === p) [1, count - 1].forEach((d) => { new Image().src = large(photos[(index + d) % count]); });
       }, 120);
     };
 
@@ -96,15 +98,34 @@
       const m = held ?? clock(), at = `${m / 14.4}%`, time = $('time');
       $('hand').style.left = at;
       set(time, say(m));
-      time.style.left = m > 1340 ? 'auto' : at;
-      time.style.right = m > 1340 ? `${100 - m / 14.4}%` : 'auto';
-      time.style.transform = m > 1340 || m < 60 ? 'none' : 'translateX(-50%)';
+      time.style.left = `clamp(0px, calc(${at} - ${time.offsetWidth / 2}px), calc(100% - ${time.offsetWidth}px))`;
       range.value = m;
       range.setAttribute('aria-valuetext', `${say(m)}, ${photos[index].title}`);
     };
 
+    const realign = () => { if (view === 'now') drawTime(); };
+    window.addEventListener('resize', realign);
+    document.fonts.ready.then(realign);
+
+    // Share the displayed photograph, even when this tab is following the clock.
+    const copy = $('copy');
+    let feedback;
+    copy.addEventListener('click', async () => {
+      const url = new URL(document.querySelector('link[rel=canonical]').href);
+      url.hash = photos[index].id;
+      try {
+        await navigator.clipboard.writeText(url.href);
+        set(copy, 'Copied');
+        clearTimeout(feedback);
+        feedback = setTimeout(() => set(copy, 'Copy link'), 1800);
+      } catch {
+        window.prompt('Copy the link to this photograph', url.href);
+      }
+    });
+
     const drawNow = () => {
       const p = photos[index];
+      set(copy, 'Copy link');
       set($('title'), p.title);
       set($('place'), p.place);
       set($('kind'), p.tall ? 'For phone' : 'For desktop');
@@ -113,7 +134,7 @@
       save.href = `${DOWNLOADS}${p.id}.jpg`;
       save.download = save.pathname.split('/').pop();
       save.target = save.origin === location.origin ? '' : '_blank';   // browsers only save files from the same address
-      save.setAttribute('aria-label', `Download ${p.title}`);
+      save.setAttribute('aria-label', `Download ${p.title}, ${p.mb.toFixed(1)} MB`);
       $('back').hidden = held === null;
       drawTime();
       show(p);
@@ -152,7 +173,8 @@
       paint(p);
       $('now').hidden = day;
       $('day').hidden = !day;
-      document.title = held === null ? 'Wallpapers by Dennis Mo' : `${p.title}, a wallpaper by Dennis Mo`;
+      document.title = day ? 'The whole day — Hours by Dennis Mo' :
+        held === null ? 'Hours — Wallpapers by Dennis Mo' : `${p.title} — Hours by Dennis Mo`;
       if (day) drawDay(); else drawNow();
     };
 
@@ -234,7 +256,12 @@
 
     // Fetch the small files once the page is quiet, so dragging through the day is instant.
     addEventListener('load', () => setTimeout(() => {
-      if (!navigator.connection?.saveData) photos.forEach((p) => { new Image().src = small(p); });
+      if (view !== 'now' || navigator.connection?.saveData) return;
+      for (const p of photos) {
+        const image = new Image();
+        image.fetchPriority = 'low';
+        image.src = small(p);
+      }
     }, 1500));
   });
 })();

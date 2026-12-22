@@ -3,35 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wallpapers by Dennis Mo</title>
+<title>Hours — Wallpapers by Dennis Mo</title>
 <meta name="description" content="Photographs for desktop and phone, set across one day by the light in them. The page follows your clock.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Wallpapers by Dennis Mo">
+<meta property="og:title" content="Hours — Wallpapers by Dennis Mo">
 <meta property="og:description" content="Photographs for desktop and phone, set across one day by the light in them.">
-<!-- For a share image, add this once the site has an address:
-<meta property="og:image" content="https://YOUR-ADDRESS/photos/large/floating-gate.webp"> -->
+<link rel="canonical" href="https://dennismo.github.io/hours/">
+<meta property="og:url" content="https://dennismo.github.io/hours/">
+<meta property="og:image" content="https://dennismo.github.io/hours/photos/large/floating-gate.webp">
+<meta property="og:image:alt" content="A red torii gate stands in calm water below pink clouds.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#cab6ac">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/ysabeau.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="hours.css">
+<link rel="stylesheet" href="hours.css?v=2">
 <!-- These two run before the page draws, so it opens in the right color. -->
 <script src="photos.js"></script>
-<script src="hours.js"></script>
+<script src="hours.js?v=2"></script>
 </head>
 <body>
 
 <div id="now" class="now">
   <main class="text">
     <div>
-      <h1 tabindex="-1">Wallpapers</h1>
-      <p><span data-count="all">72</span> photographs by <a href="https://www.dennis-mo.com/">Dennis Mo</a>, set across one day by the light in them. The page follows your clock.</p>
+      <h1 tabindex="-1">Hours</h1>
+      <p><span data-count="all">72</span> wallpapers by <a href="https://www.dennis-mo.com/">Dennis Mo</a>, set across one day by the light in them. The page follows your clock.</p>
     </div>
     <div>
       <div aria-live="polite">
         <h2 id="title"></h2>
         <p id="place"></p>
       </div>
-      <a id="save" class="save">Download</a>
+      <div class="photo-actions">
+        <a id="save" class="save" rel="noopener noreferrer">Download</a>
+        <button id="copy" type="button" aria-live="polite">Copy link</button>
+      </div>
       <p id="kind"></p>
       <p id="size"></p>
     </div>
@@ -44,24 +50,24 @@
       <button id="earlier" type="button">Earlier</button>
       <button id="later" type="button">Later</button>
       <a id="back" href="#" hidden>Back to now</a>
-      <a class="end" href="#day">See the whole day</a>
+      <a class="end" href="#day"><span class="long">See the whole day</span><span class="short">All photos</span></a>
     </div>
     <div class="scale" id="scale">
-      <span class="label" style="left: 0">midnight</span>
+      <span class="label" style="left: 0"><span class="long">midnight</span><span class="short">12 am</span></span>
       <span class="label mid" style="left: 25%">6 am</span>
       <span class="label mid" style="left: 50%">noon</span>
       <span class="label mid" style="left: 75%">6 pm</span>
-      <span class="label" style="right: 0">midnight</span>
+      <span class="label" style="right: 0"><span class="long">midnight</span><span class="short">12 am</span></span>
       <i class="hand" id="hand"></i>
       <span class="time" id="time"></span>
-      <input id="range" type="range" min="0" max="1435" step="5" aria-label="Time of day">
+      <input id="range" type="range" min="0" max="1439" step="1" aria-label="Time of day">
     </div>
   </div>
 </div>
 
 <main id="day" hidden>
   <div class="bar">
-    <h1 tabindex="-1">Wallpapers</h1>
+    <h1 tabindex="-1">Hours</h1>
     <button type="button" data-show="all" aria-pressed="true">All <span data-count="all">72</span></button>
     <button type="button" data-show="desktop" aria-pressed="false">Desktop <span data-count="desktop">48</span></button>
     <button type="button" data-show="phone" aria-pressed="false">Phone <span data-count="phone">24</span></button>
@@ -70,6 +76,6 @@
   <div id="grid" class="grid"></div>
 </main>
 
-<noscript><p class="noscript">This page needs JavaScript to know what time it is where you are.</p></noscript>
+<noscript><p class="noscript">Hours uses JavaScript to follow your clock. <a href="https://www.dennis-mo.com/wallpapers/">Open the full wallpaper collection.</a></p></noscript>
 </body>
 </html>
