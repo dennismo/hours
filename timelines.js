@@ -2,7 +2,7 @@
 // Blank lines separate horizontal and vertical photographs for editing.
 const TIMELINES = {
   moments: `
-    first-glow mount-fuji balloon-flight lake-louise
+    first-glow blue-hour balloon-flight lake-louise
     one-red-leaf turquoise blue-current green-wake
     ochre-walls dune-trail red-lanterns floating-gate
     geisel-library old-port ocean-beach low-tide
