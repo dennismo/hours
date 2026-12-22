@@ -214,8 +214,14 @@
       for (const p of ready.keys()) if (!adjacent.includes(p)) ready.delete(p);
       return adjacent;
     };
+    const canPrefetch = () => {
+      const network = navigator.connection;
+      return view === 'now' && !document.hidden && !network?.saveData &&
+        !['slow-2g', '2g', '3g'].includes(network?.effectiveType);
+    };
+    let browsing = false;
     const warmNeighbours = () => {
-      if (navigator.connection?.saveData || document.hidden || view !== 'now') return;
+      if (!browsing || !canPrefetch()) return;
       for (const p of keepAdjacent()) {
         if (ready.has(p)) continue;
         const img = new Image();
@@ -268,6 +274,7 @@
         const img = new Image();
         img.alt = '';
         img.decoding = 'async';
+        if (!full) img.fetchPriority = 'high';
         img.onload = async () => {
           if (!current() || fullSize) return;
           try { await img.decode(); } catch { /* A loaded image can still be painted. */ }
@@ -542,7 +549,7 @@
       save.setAttribute('aria-label', `download ${p.title}, ${p.mb.toFixed(1)} mb`);
       $('back').hidden = held === null;
       drawTime(glide);
-      show(p, !glide && held !== null);
+      show(p, !glide && held !== null && !!displayed);
     };
 
     const tiles = new Map();
@@ -667,6 +674,7 @@
       }
       [-1, 1, 0].forEach((delta, i) => {
         if (changed) cards[i].dataset.side = delta;
+        cards[i].fetchPriority = delta ? 'low' : 'auto';
         thumbnail(cards[i], preview(neighbour(delta), seconds));
       });
       if (!menu.hidden) renderMenu(seconds);
@@ -759,7 +767,6 @@
         }
         alignIndicators();
       }
-      drawStack();
     };
     set($('intro').querySelector('[data-count]'), String(photosById.size));
 
@@ -783,6 +790,8 @@
       document.querySelector('.controls a.end').href = address('day', format);
       drawFilters(day);
       if (day) drawDay(); else drawNow(glide);
+      // Queue the selected photograph before the decorative timeline previews.
+      drawStack();
     };
 
     // Fit the photograph itself between views, ignoring its letterbox margins.
@@ -889,6 +898,7 @@
     addEventListener('hashchange', follow);
 
     const step = (d) => {
+      browsing = true;
       clearPlayback();
       index = (index + d + photos.length) % photos.length;
       held = photos[index].start;
@@ -1125,14 +1135,27 @@
     draw(false);
     $('startup').remove();
 
-    // Fetch the small files once the page is quiet, so dragging through the day is instant.
-    addEventListener('load', () => setTimeout(() => {
-      if (view !== 'now' || navigator.connection?.saveData) return;
+    // A single visit needs one print. Prepare its neighbours when the
+    // viewer approaches navigation and the thumbnails when they use the scale.
+    const prepareSteps = () => {
+      browsing = true;
+      if (displayed === photos[index] && isLarge(stage.querySelector('.on img'), displayed)) warmNeighbours();
+    };
+    controls.addEventListener('pointerenter', prepareSteps);
+    controls.addEventListener('focusin', prepareSteps);
+
+    const warmed = new WeakSet();
+    const prepareScale = () => {
+      if (warmed.has(photos) || !canPrefetch()) return;
+      warmed.add(photos);
       for (const p of photos) {
+        if (p === requested) continue;
         const image = new Image();
         image.fetchPriority = 'low';
         image.src = small(p);
       }
-    }, 1500));
+    };
+    range.addEventListener('pointerenter', prepareScale);
+    range.addEventListener('focus', prepareScale);
   });
 })();

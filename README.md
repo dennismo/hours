@@ -1,6 +1,6 @@
 # Hours
 
-[Follow your clock](https://dennismo.github.io/hours/) · [Try 6:42 pm](https://dennismo.github.io/hours/#moments/18:42) · [See the whole day](https://dennismo.github.io/hours/day/)
+[Follow your clock](https://www.dennis-mo.com/hours/) · [Try 6:42 pm](https://www.dennis-mo.com/hours/#moments/18:42) · [See the whole day](https://www.dennis-mo.com/hours/day/)
 
 Photographs by Dennis Mo. Switch timelines to see the same instant through a different set of photographs. **moments** opens with Dennis’s selection of 18 horizontal and 18 vertical photos. The other timelines are **city**, **nature**, **tides**, **subjects**, **seasons** and **rain**. The seasons timeline moves from spring greens and flowers to summer, autumn leaves and winter ice using visual cues.
 
@@ -27,7 +27,17 @@ To put it online, upload the folder as it is. Every path is relative, so it work
 
 ## Publishing
 
-GitHub Pages serves the root of the `main` branch. To move the site, update the canonical and social URLs in `index.html`, the links here and both wallpaper links on the home page. The original JPEG paths can stay unchanged.
+The main address is [www.dennis-mo.com/hours/](https://www.dennis-mo.com/hours/). Netlify serves the static files in the `hours/` directory of `dennismo/dennismo.github.io`. [GitHub Pages](https://dennismo.github.io/hours/) also serves this repository so existing links keep working. Both sites copy links to the main address.
+
+After testing and committing a release here, run these commands from this repository, with the personal site checked out beside it as `../homepage`.
+
+```sh
+mkdir -p ../homepage/hours
+git archive HEAD index.html hours.css hours.js photos.js timelines.js favicon.svg day fonts photos | tar -x -C ../homepage/hours
+git -C ../homepage status --short
+```
+
+Review and remove any retired assets separately. Publish the personal site's `master` branch and this repository's `main` branch. Verify the main address and the gallery, including a direct download. The personal site's `_headers` file caches web photos and fonts. Give a replacement image a fresh filename if it needs to appear immediately.
 
 ## Edit the collection
 
@@ -45,7 +55,7 @@ The counts on the page update by themselves.
 
 ## Downloads
 
-The **download** button opens full-resolution JPEGs from `www.dennis-mo.com/wallpapers/downloads/`. Keep that folder online, or the button stops working.
+The **download** button saves original JPEGs directly on www.dennis-mo.com. From other hosts or a local copy, it opens the file in a new tab. Keep `www.dennis-mo.com/wallpapers/downloads/` online.
 
 To host them here instead, copy that `downloads` folder into this one and change one line at the top of `photos.js`:
 
