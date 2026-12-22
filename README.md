@@ -1,22 +1,17 @@
 # Hours
 
-[Open Hours](https://dennismo.github.io/hours/) · [See the whole day](https://dennismo.github.io/hours/#day)
+[Follow your clock](https://dennismo.github.io/hours/) · [Try 6:42 pm](https://dennismo.github.io/hours/#moments/18:42) · [See the whole day](https://dennismo.github.io/hours/day/)
 
-Wallpapers by Dennis Mo, arranged across a day. The clock follows the visitor’s local time. Most photographs appear at their local capture time. A few scenes with little indication of daylight fill quieter stretches of the timeline. The information beside each photo still shows when it was taken.
+Photographs by Dennis Mo. Switch timelines to see the same instant through a different set of photographs. **moments** opens with Dennis’s selection of 18 horizontal and 18 vertical photos. The other timelines are **City**, **Nature**, **Tides**, **Subjects**, **Seasons** and **Rain**. Seasons moves from spring greens and flowers to summer, autumn leaves and winter ice using visual cues.
 
-Each dot above the timeline marks a photo in the current selection. The raised dot shows where the visible photo starts. The line shows the time being viewed.
+## Explore
 
-**Play** advances to the next photo, then moves on every five seconds and loops through the selected photos. **Pause** holds the current image. Moving manually or opening the gallery stops playback.
-
-Plain HTML, CSS and JavaScript. There is nothing to build or install.
-
-Use **Earlier** and **Later**, the arrow keys or a swipe to move between photographs. Tap a dot to select its photo or drag the time scale to explore the day. **Copy link** shares the current photograph even when the viewer is following your clock.
-
-## Orientation and weather
-
-The clock starts with horizontal photos on desktop and vertical photos on portrait screens up to 900 pixels wide. The orientation buttons override that choice. The clock, time scale, arrows, swipes and gallery follow the selected filters. Shared links always open the exact photo.
-
-Choose **Cloudy** for overcast, rainy and misty scenes or **Sunny** for clear skies and sunlight. **All weather** includes the night and indoor photos too. The weather labels describe the pictures. The site never requests a visitor's location.
+- Open the stack of photos to compare the seven views. Each strip shows one day of page colors. The vertical line marks the same time on every strip.
+- **↑** and **↓** change timelines. **←** and **→** step between photos. With the menu open, use **↑** and **↓** to focus a choice, **Enter** to select it or **Escape** to close.
+- Tap a dot to select a photo or drag the scale to choose a time. **Back to now** follows your local clock again.
+- **Play** advances immediately and then every five seconds. Switching timelines keeps the same time and the same countdown. **Pause** holds the current photo.
+- Horizontal is the default on desktop. Portrait screens up to 900 pixels wide start with vertical photos. Orientation stays independent of the timeline. The gallery can also show both orientations together.
+- **Copy link** saves the selected timeline, time and orientation. Older photo links still open their original photos.
 
 ## Run it
 
@@ -32,14 +27,16 @@ To put it online, upload the folder as it is. Every path is relative, so it work
 
 GitHub Pages serves the root of the `main` branch. To move the site, update the canonical and social URLs in `index.html`, the links here and both wallpaper links on the home page. The original JPEG paths can stay unchanged.
 
-## Change a time or a color
+## Edit the collection
 
-Everything about the photos is in `photos.js`, one line each. Use `at` for the photographer’s local time in `HH:MM:SS` format. Seconds keep photos taken within the same minute in order. If the camera was set to a different time zone, use the original capture offset and the destination’s time zone on the capture date. Set `approximate: true` when the offset has to be inferred. Change `bg` and `ink` to change the page and text colors. Set `weather` to `sunny`, `cloudy` or `neutral`. An optional `slot` in the same time format sets a different starting point on the timeline. Keep each start time unique. The order of the lines doesn't matter.
+Each line of `photos.js` describes one photograph. The `at` field is the local capture time at the place pictured in `HH:MM:SS`. Derive it from the recorded capture offset and the destination’s time zone on the date of capture. Use `approximate: true` for an inferred offset. These photos are labeled “Taken around”. The page and type colors come from `bg` and `ink`.
+
+Each timeline in `timelines.js` lists the photo IDs it includes. Each ID can appear in several timelines. The site sorts each orientation by the same capture times, down to the second. The final photo carries across midnight until the next morning’s first photo. Keep times unique within an orientation.
 
 ## Add a photo
 
 1. Save two WebP copies under the same name: `photos/small/` at 480 px tall, and `photos/large/` at 2200 px wide (1400 px for phone photos).
-2. Add a line for it in `photos.js`.
+2. Add a line for it in `photos.js` and include its ID in at least one selection in `timelines.js`.
 3. Put the full-size JPEG with the others (see below).
 
 The counts on the page update by themselves.
@@ -58,8 +55,11 @@ The button then saves the file directly instead of opening it in a new tab.
 
 ## Addresses
 
-- `/` follows the visitor's clock
-- `/#floating-gate` holds one photo, for sharing
-- `/day/` or `/#day` opens the gallery with an option to see both orientations
+- `/` follows the viewer’s clock in moments
+- `/#city/18:42:17/vertical` holds the selected second in City
+- `/#rain/now` follows the viewer’s clock in Rain
+- `/#nature/day` opens the Nature gallery
+- `/#floating-gate` opens a single photograph
+- `/day/` and `/#day` open the moments gallery
 
 The typeface is Ysabeau, under the SIL Open Font License (`fonts/OFL.txt`).

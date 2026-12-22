@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hours — Wallpapers by Dennis Mo</title>
-<meta name="description" content="Photographs for desktop and phone, arranged across a day. The page follows your clock.">
+<meta name="description" content="Photographs for desktop and phone, across seven timelines. One clock, multiple worlds.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Hours — Wallpapers by Dennis Mo">
-<meta property="og:description" content="Photographs for desktop and phone, arranged across a day.">
+<meta property="og:description" content="Photographs for desktop and phone, across seven timelines.">
 <link rel="canonical" href="https://dennismo.github.io/hours/">
 <meta property="og:url" content="https://dennismo.github.io/hours/">
 <meta property="og:image" content="https://dennismo.github.io/hours/photos/large/floating-gate.webp">
@@ -16,9 +16,10 @@
 <meta name="theme-color" content="#cab6ac">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/ysabeau.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="hours.css?v=5">
-<script defer src="photos.js?v=119"></script>
-<script defer src="hours.js?v=5"></script>
+<link rel="stylesheet" href="hours.css?v=6">
+<script defer src="photos.js?v=120"></script>
+<script defer src="timelines.js?v=1"></script>
+<script defer src="hours.js?v=6"></script>
 </head>
 <body>
 
@@ -36,7 +37,7 @@
   <main class="text">
     <div id="intro">
       <h1 tabindex="-1">Hours</h1>
-      <p><span data-count="all">116</span> wallpapers by <a href="https://www.dennis-mo.com/">Dennis Mo</a>, arranged across a day. The page follows your clock.</p>
+      <p><span data-count="all">116</span> wallpapers by <a href="https://www.dennis-mo.com/">Dennis Mo</a> across seven timelines. One clock, multiple worlds.</p>
     </div>
     <div id="filters" class="filters">
       <div role="group" aria-label="Orientation">
@@ -50,15 +51,17 @@
           <span class="orientation">Vertical</span><span data-count="phone"></span>
         </button>
       </div>
-      <div role="group" aria-label="Weather">
-        <button type="button" data-weather="all" aria-label="All weather">All</button>
-        <button type="button" data-weather="cloudy" aria-label="Cloudy" title="Cloud, mist or rain">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18.5h11a5 5 0 1 0-.8-9.9 6 6 0 0 0-11.5 1.8A4.1 4.1 0 0 0 6 18.5Z"/></svg>
-          <span class="sky-label">Cloudy</span>
+      <div class="timelines">
+        <button type="button" id="theme-trigger" aria-expanded="false" aria-controls="theme-menu" aria-haspopup="dialog">
+          <span class="stack" id="stack" aria-hidden="true"><img alt=""><img alt=""><img alt=""></span>
+          <span class="theme-name" id="theme-name">moments</span>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
         </button>
-        <button type="button" data-weather="sunny" title="Sunny" aria-label="Sunny">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1m0-15.6-2.1 2.1M6.3 17.7l-2.1 2.1"/></svg>
-          <span class="sky-label">Sunny</span>
+        <button type="button" id="previous-theme" aria-keyshortcuts="ArrowUp" title="Previous timeline (↑)" aria-label="Previous timeline">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg>
+        </button>
+        <button type="button" id="next-theme" aria-keyshortcuts="ArrowDown" title="Next timeline (↓)" aria-label="Next timeline">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></svg>
         </button>
       </div>
     </div>
@@ -122,6 +125,11 @@
   </div>
   <div id="grid" class="grid"></div>
 </main>
+
+<div id="theme-menu" role="dialog" aria-label="Choose a timeline" hidden>
+  <div class="menu-heading"><strong>Timelines</strong><span id="menu-time"></span></div>
+  <div id="choices"></div>
+</div>
 
 <noscript><p class="noscript">Hours uses JavaScript to follow your clock. <a href="https://www.dennis-mo.com/wallpapers/">Open the full wallpaper collection.</a></p></noscript>
 </body>
