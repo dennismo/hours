@@ -3,52 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hours — Wallpapers by Dennis Mo</title>
-<meta name="description" content="Photographs for desktop and phone, across seven timelines. One clock, multiple worlds.">
+<title>hours — wallpapers by dennis mo</title>
+<meta name="description" content="photographs for desktop and phone, across seven timelines. one clock, multiple worlds.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Hours — Wallpapers by Dennis Mo">
-<meta property="og:description" content="Photographs for desktop and phone, across seven timelines.">
+<meta property="og:title" content="hours — wallpapers by dennis mo">
+<meta property="og:description" content="photographs for desktop and phone, across seven timelines.">
 <link rel="canonical" href="https://dennismo.github.io/hours/">
 <meta property="og:url" content="https://dennismo.github.io/hours/">
 <meta property="og:image" content="https://dennismo.github.io/hours/photos/large/floating-gate.webp">
-<meta property="og:image:alt" content="A red torii gate stands in calm water below pink clouds.">
+<meta property="og:image:alt" content="a red torii gate stands in calm water below pink clouds.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#cab6ac">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/ysabeau.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="hours.css?v=6">
+<link rel="stylesheet" href="hours.css?v=7">
 <script defer src="photos.js?v=120"></script>
 <script defer src="timelines.js?v=1"></script>
-<script defer src="hours.js?v=6"></script>
+<script defer src="hours.js?v=7"></script>
 </head>
 <body>
 
 <main id="startup">
-  <h1>Hours</h1>
-  <p>Wallpapers by <a href="https://www.dennis-mo.com/">Dennis Mo</a></p>
-  <p><a href="./" onclick="location.reload();return false">Reload gallery</a></p>
+  <h1>hours</h1>
+  <p>wallpapers by <a href="https://www.dennis-mo.com/">dennis mo</a></p>
+  <p><a href="./" onclick="location.reload();return false">reload gallery</a></p>
   <picture>
     <source media="(max-width: 900px) and (orientation: portrait)" srcset="photos/small/fog-line.webp">
-    <img src="photos/small/floating-gate.webp" alt="A photograph from Hours">
+    <img src="photos/small/floating-gate.webp" alt="a photograph from hours">
   </picture>
 </main>
 
 <div id="now" class="now" hidden>
   <main class="text">
     <div id="intro">
-      <h1 tabindex="-1">Hours</h1>
-      <p><span data-count="all">116</span> wallpapers by <a href="https://www.dennis-mo.com/">Dennis Mo</a> across seven timelines. One clock, multiple worlds.</p>
+      <h1 tabindex="-1">hours</h1>
+      <p><span data-count="all">116</span> wallpapers by <a href="https://www.dennis-mo.com/">dennis mo</a> across seven timelines. one clock, multiple worlds.</p>
     </div>
     <div id="filters" class="filters">
-      <div role="group" aria-label="Orientation">
-        <button type="button" data-show="all">All <span data-count="all"></span></button>
-        <button type="button" data-show="desktop" title="Horizontal">
+      <div role="group" aria-label="orientation">
+        <button type="button" data-show="all">all <span data-count="all"></span></button>
+        <button type="button" data-show="desktop" title="horizontal">
           <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5.25" width="20" height="13.5" rx="2"/></svg>
-          <span class="orientation">Horizontal</span><span data-count="desktop"></span>
+          <span class="orientation">horizontal</span><span data-count="desktop"></span>
         </button>
-        <button type="button" data-show="phone" title="Vertical">
+        <button type="button" data-show="phone" title="vertical">
           <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5.25" y="2" width="13.5" height="20" rx="2"/></svg>
-          <span class="orientation">Vertical</span><span data-count="phone"></span>
+          <span class="orientation">vertical</span><span data-count="phone"></span>
         </button>
       </div>
       <div class="timelines">
@@ -57,10 +57,10 @@
           <span class="theme-name" id="theme-name">moments</span>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
         </button>
-        <button type="button" id="previous-theme" aria-keyshortcuts="ArrowUp" title="Previous timeline (↑)" aria-label="Previous timeline">
+        <button type="button" id="previous-theme" aria-keyshortcuts="ArrowUp" title="previous timeline (↑)" aria-label="previous timeline">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg>
         </button>
-        <button type="button" id="next-theme" aria-keyshortcuts="ArrowDown" title="Next timeline (↓)" aria-label="Next timeline">
+        <button type="button" id="next-theme" aria-keyshortcuts="ArrowDown" title="next timeline (↓)" aria-label="next timeline">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></svg>
         </button>
       </div>
@@ -71,8 +71,8 @@
         <p id="place"></p>
       </div>
       <div class="photo-actions">
-        <a id="save" class="save" rel="noopener noreferrer">Download</a>
-        <button id="copy" type="button" aria-live="polite">Copy link</button>
+        <a id="save" class="save" rel="noopener noreferrer">download</a>
+        <button id="copy" type="button" aria-live="polite">copy link</button>
       </div>
       <p id="kind"></p>
       <p id="size"></p>
@@ -82,16 +82,16 @@
   <div class="stage">
     <div id="photo" class="photo" role="img"></div>
     <div id="image-error" role="status" hidden>
-      <span>This photo couldn’t load.</span>
-      <button type="button" id="retry">Try again</button>
-      <a id="original" target="_blank" rel="noopener noreferrer">Open original</a>
+      <span>this photo couldn’t load.</span>
+      <button type="button" id="retry">try again</button>
+      <a id="original" target="_blank" rel="noopener noreferrer">open original</a>
     </div>
-    <span class="loading" id="loading" hidden>Loading photo…</span>
+    <span class="loading" id="loading" hidden>loading photo…</span>
   </div>
 
   <div class="foot">
     <div class="controls">
-      <button id="play" type="button" aria-label="Play slideshow" title="Play slideshow">
+      <button id="play" type="button" aria-label="play slideshow" title="play slideshow">
         <svg viewBox="0 0 40 40" aria-hidden="true">
           <circle class="dial" cx="20" cy="20" r="18"/>
           <circle class="progress" cx="20" cy="20" r="18" pathLength="100" transform="rotate(-90 20 20)"/>
@@ -99,10 +99,10 @@
           <path class="pause" d="M14.8 13.5h3.7v13h-3.7zm6.7 0h3.7v13h-3.7z"/>
         </svg>
       </button>
-      <button id="earlier" type="button">Earlier</button>
-      <button id="later" type="button">Later</button>
-      <a id="back" href="#" hidden><span class="back-prefix">Back to </span>now</a>
-      <a class="end" href="#day"><span class="long">See the whole day</span><span class="short">Gallery</span></a>
+      <button id="earlier" type="button">earlier</button>
+      <button id="later" type="button">later</button>
+      <a id="back" href="#" hidden><span class="back-prefix">back to </span>now</a>
+      <a class="end" href="#day"><span class="long">see the whole day</span><span class="short">gallery</span></a>
     </div>
     <div class="scale" id="scale">
       <span class="label" style="left: 0"><span class="long">midnight</span><span class="short">12 am</span></span>
@@ -113,24 +113,24 @@
       <div class="marks" id="marks" aria-hidden="true"></div>
       <i class="hand" id="hand"></i>
       <span class="time" id="time"></span>
-      <input id="range" type="range" min="0" max="86399" step="1" aria-label="Time of day">
+      <input id="range" type="range" min="0" max="86399" step="1" aria-label="time of day">
     </div>
   </div>
 </div>
 
 <main id="day" hidden>
   <div class="bar" id="bar">
-    <h1 tabindex="-1">Hours</h1>
-    <a class="end" href="#">Back to now</a>
+    <h1 tabindex="-1">hours</h1>
+    <a class="end" href="#">back to now</a>
   </div>
   <div id="grid" class="grid"></div>
 </main>
 
-<div id="theme-menu" role="dialog" aria-label="Choose a timeline" hidden>
-  <div class="menu-heading"><strong>Timelines</strong><span id="menu-time"></span></div>
+<div id="theme-menu" role="dialog" aria-label="choose a timeline" hidden>
+  <div class="menu-heading"><strong>timelines</strong><span id="menu-time"></span></div>
   <div id="choices"></div>
 </div>
 
-<noscript><p class="noscript">Hours uses JavaScript to follow your clock. <a href="https://www.dennis-mo.com/wallpapers/">Open the full wallpaper collection.</a></p></noscript>
+<noscript><p class="noscript">hours uses javascript to follow your clock. <a href="https://www.dennis-mo.com/wallpapers/">open the full wallpaper collection.</a></p></noscript>
 </body>
 </html>

@@ -6,13 +6,14 @@
     return h * 3600 + m * 60 + s;
   };
   const photosById = new Map(PHOTOS.map(p => [p.id, {
-    ...p, start: secondsOf(p.at), kind: p.h > p.w ? 'phone' : 'desktop'
+    ...p,
+    title: p.title.toLowerCase(), place: p.place.toLowerCase(), alt: p.alt.toLowerCase(),
+    start: secondsOf(p.at), kind: p.h > p.w ? 'phone' : 'desktop'
   }]));
   const worlds = Object.entries(TIMELINES).map(([id, source]) => {
     const all = source.trim().split(/\s+/).map(key => photosById.get(key))
       .filter(Boolean).sort((a, b) => a.start - b.start);
-    const name = id === 'moments' ? id : id[0].toUpperCase() + id.slice(1);
-    return { id, name, all, desktop: all.filter(p => p.kind === 'desktop'), phone: all.filter(p => p.kind === 'phone') };
+    return { id, name: id, all, desktop: all.filter(p => p.kind === 'desktop'), phone: all.filter(p => p.kind === 'phone') };
   }).filter(w => w.desktop.length && w.phone.length);
   if (!worlds.length) return;
 
@@ -176,7 +177,7 @@
       playing = false;
       clearPlayback();
       play.classList.remove('playing');
-      play.title = 'Play slideshow';
+      play.title = 'play slideshow';
       play.setAttribute('aria-label', play.title);
     };
     const scheduleNext = () => {
@@ -190,7 +191,7 @@
       if (playing) return stop();
       playing = true;
       play.classList.add('playing');
-      play.title = 'Pause slideshow';
+      play.title = 'pause slideshow';
       play.setAttribute('aria-label', play.title);
       step(1);
     });
@@ -265,28 +266,28 @@
       url.hash = address(stamp(held ?? clock()), format);
       try {
         await navigator.clipboard.writeText(url.href);
-        set(copy, 'Copied');
+        set(copy, 'copied');
         clearTimeout(feedback);
-        feedback = setTimeout(() => set(copy, 'Copy link'), 1800);
+        feedback = setTimeout(() => set(copy, 'copy link'), 1800);
       } catch {
-        window.prompt('Copy the link to this photograph', url.href);
+        window.prompt('copy the link to this photograph', url.href);
       }
     });
 
     const drawNow = (glide) => {
       const p = photos[index];
-      set(copy, 'Copy link');
+      set(copy, 'copy link');
       set($('title'), p.title);
       set($('place'), p.place);
-      set($('kind'), (p.approximate ? 'Taken around ' : 'Taken at ') + say(p.start));
-      set($('size'), `${p.w} × ${p.h}, ${p.mb.toFixed(1)} MB`);
+      set($('kind'), (p.approximate ? 'taken around ' : 'taken at ') + say(p.start));
+      set($('size'), `${p.w} × ${p.h}, ${p.mb.toFixed(1)} mb`);
       stage.dataset.kind = p.kind;
       stage.setAttribute('aria-label', p.alt);
       save.href = `${DOWNLOADS}${p.id}.jpg`;
       $('original').href = save.href;
       save.download = save.pathname.split('/').pop();
       save.target = save.origin === location.origin ? '' : '_blank';   // browsers only save files from the same address
-      save.setAttribute('aria-label', `Download ${p.title}, ${p.mb.toFixed(1)} MB`);
+      save.setAttribute('aria-label', `download ${p.title}, ${p.mb.toFixed(1)} mb`);
       $('back').hidden = held === null;
       drawTime(glide);
       show(p, !glide && held !== null);
@@ -302,7 +303,7 @@
         const tile = document.createElement('a'), time = document.createElement('span'), img = new Image();
         tile.className = 'tile';
         tile.href = address(p.id, p.kind);
-        tile.title = p.title + ', ' + p.place + (p.approximate ? ' · Taken around ' : ' · Taken at ') + say(p.start);
+        tile.title = p.title + ', ' + p.place + (p.approximate ? ' · taken around ' : ' · taken at ') + say(p.start);
         tile.dataset.kind = p.kind;
         tile.style.setProperty('--bg', p.bg);
         tile.style.setProperty('--ink', p.ink);
@@ -376,7 +377,7 @@
       if (changed) {
         const sign = world === worlds[(worlds.indexOf(lastTheme) + worlds.length - 1) % worlds.length] ? -1 : 1;
         set(title, world.name);
-        trigger.setAttribute('aria-label', 'Timelines, ' + world.name);
+        trigger.setAttribute('aria-label', 'timelines, ' + world.name);
         filters.dataset.theme = world.id;
         if (lastTheme) {
           title.animate?.([{ transform: 'translateY(' + sign * 9 + 'px)', opacity: .1 }, { transform: 'none', opacity: 1 }], {duration: 320, easing: 'ease-out'});
@@ -462,8 +463,8 @@
       paint(p);
       $('now').hidden = day;
       $('day').hidden = !day;
-      document.title = day ? 'The whole day — Hours by Dennis Mo' :
-        held === null ? 'Hours — Wallpapers by Dennis Mo' : `${p.title} — Hours by Dennis Mo`;
+      document.title = day ? 'the whole day — hours by dennis mo' :
+        held === null ? 'hours — wallpapers by dennis mo' : `${p.title} — hours by dennis mo`;
       $('back').href = $('bar').querySelector('a.end').href = address('now', preferred) || '#';
       document.querySelector('.controls a.end').href = address('day', format);
       drawFilters(day);

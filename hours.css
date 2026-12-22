@@ -14,6 +14,7 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+body, button, input { text-transform: lowercase; }
 
 body {
   margin: 0;
@@ -344,7 +345,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
 }
 @media (max-width: 374px) {
   .back-prefix { display: none; }
-  #back::first-letter { text-transform: uppercase; }
 
   .bar { padding-inline: 12px; }
   .bar .filters [data-show] { padding: 0 4px; gap: 4px; }
