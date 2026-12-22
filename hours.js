@@ -4,11 +4,20 @@
 //             #floating-gate  one photo, held in place
 //             #day            all of them, midnight to midnight
 (() => {
-  const photos = PHOTOS.map((p) => {
+  const all = PHOTOS.map((p) => {
     const [h, m] = p.at.split(':').map(Number);
-    return { ...p, start: h * 60 + m, tall: p.h > p.w };
+    return { ...p, start: h * 60 + m, kind: p.h > p.w ? 'phone' : 'desktop' };
   }).sort((a, b) => a.start - b.start);
-  const count = photos.length;
+  const portrait = matchMedia('(max-width: 900px) and (orientation: portrait)');
+  const automatic = () => portrait.matches ? 'phone' : 'desktop';
+  let preferred = null, weather = 'all', format, photos;
+
+  // The clock, time scale, buttons, swipes and gallery all use the same sequence.
+  const matchesWeather = (p) => weather === 'all' || p.weather === weather;
+  const select = (kind) => {
+    format = kind;
+    photos = all.filter((p) => (format === 'all' || p.kind === format) && matchesWeather(p));
+  };
 
   const small = (p) => `photos/small/${p.id}.webp`;
   const large = (p) => `photos/large/${p.id}.webp`;
@@ -18,9 +27,9 @@
 
   // The last photo to have started by minute m. Before the first one starts, last night's still shows.
   const photoAt = (m) => {
-    let i = count - 1;
+    let i = photos.length - 1;
     while (i >= 0 && photos[i].start > m) i--;
-    return i < 0 ? count - 1 : i;
+    return i < 0 ? photos.length - 1 : i;
   };
 
   let view, held, index;   // 'now' or 'day'; the minute being held, or null to follow the clock; the photo showing
@@ -28,10 +37,14 @@
   const read = () => {
     let id = '';
     try { id = decodeURIComponent(location.hash.slice(1)); } catch { /* Unknown address. Follow the clock. */ }
-    const i = photos.findIndex((p) => p.id === id);
+    const pinned = all.find((p) => p.id === id);
     view = id === 'day' ? 'day' : 'now';
-    held = i < 0 ? null : photos[i].start;
-    index = i < 0 ? photoAt(clock()) : i;
+    // An explicit photo address always wins, even across devices.
+    if (pinned && !matchesWeather(pinned)) weather = 'all';
+    if (view === 'now' && !pinned && preferred === 'all') preferred = null;
+    select(pinned?.kind ?? preferred ?? automatic());
+    held = pinned?.start ?? null;
+    index = pinned ? photos.indexOf(pinned) : photoAt(clock());
   };
 
   const paint = (p) => {
@@ -58,8 +71,7 @@
       let layer = layers.get(p.id);
       if (!layer) {
         layer = document.createElement('div');
-        layer.className = p.tall ? 'tall' : 'wide';
-        layer.style.aspectRatio = `${p.w} / ${p.h}`;
+        layer.className = p.kind === 'phone' ? 'tall' : 'wide';
         const img = new Image();
         img.alt = '';
         img.src = small(p);
@@ -88,7 +100,7 @@
           try { await img.decode(); } catch { return; }
           if (layer.childElementCount < 2) layer.append(img);
         }
-        if (!navigator.connection?.saveData && view === 'now' && photos[index] === p) [1, count - 1].forEach((d) => { new Image().src = large(photos[(index + d) % count]); });
+        if (!navigator.connection?.saveData && view === 'now' && photos[index] === p) [1, photos.length - 1].forEach((d) => { new Image().src = large(photos[(index + d) % photos.length]); });
       }, 120);
     };
 
@@ -128,8 +140,9 @@
       set(copy, 'Copy link');
       set($('title'), p.title);
       set($('place'), p.place);
-      set($('kind'), p.tall ? 'For phone' : 'For desktop');
+      set($('kind'), p.kind === 'phone' ? 'For phone' : 'For desktop');
       set($('size'), `${p.w} × ${p.h}, ${p.mb.toFixed(1)} MB`);
+      stage.dataset.kind = p.kind;
       stage.setAttribute('aria-label', p.alt);
       save.href = `${DOWNLOADS}${p.id}.jpg`;
       save.download = save.pathname.split('/').pop();
@@ -141,32 +154,52 @@
     };
 
     const markNow = () => {
-      const now = photoAt(clock());
-      photos.forEach((p, i) => set(grid.children[i].firstChild, say(p.start) + (i === now ? ', now' : '')));
+      const now = photos[photoAt(clock())];
+      all.forEach((p, i) => set(grid.children[i].firstChild, say(p.start) + (p === now ? ', now' : '')));
     };
 
     const drawDay = () => {
       if (!grid.childElementCount) {
-        grid.append(...photos.map((p) => {
+        grid.append(...all.map((p) => {
           const tile = document.createElement('a'), time = document.createElement('span'), img = new Image();
           tile.className = 'tile';
           tile.href = `#${p.id}`;
           tile.title = `${p.title}, ${p.place}`;
-          tile.dataset.kind = p.tall ? 'phone' : 'desktop';
+          tile.dataset.kind = p.kind;
           tile.style.setProperty('--bg', p.bg);
           tile.style.setProperty('--ink', p.ink);
           img.loading = 'lazy';
           img.alt = p.title;
           img.width = p.w;
           img.height = p.h;
-          img.style.width = `${Math.min(1, p.w / p.h / 1.5) * 100}%`;   // every thumbnail comes out the same height
           img.src = small(p);
           tile.append(time, img);
           return tile;
         }));
       }
+      const visible = new Set(photos);
+      all.forEach((p, i) => { grid.children[i].hidden = !visible.has(p); });
+      grid.dataset.show = format;
       markNow();
     };
+
+    const filters = $('filters');
+    const drawFilters = (day) => {
+      const anchor = day ? $('bar').querySelector('h1') : $('intro');
+      if (anchor.nextElementSibling !== filters) anchor.after(filters);
+      for (const b of filters.querySelectorAll('button')) {
+        const active = b.dataset.show ? b.dataset.show === format : b.dataset.weather === weather;
+        b.setAttribute('aria-pressed', active);
+      }
+      if (day) {
+        const available = all.filter(matchesWeather);
+        for (const el of filters.querySelectorAll('[data-count]')) {
+          const kind = el.dataset.count;
+          set(el, String(kind === 'all' ? available.length : available.filter((p) => p.kind === kind).length));
+        }
+      }
+    };
+    set($('intro').querySelector('[data-count]'), String(all.length));
 
     const draw = () => {
       const p = photos[index], day = view === 'day';
@@ -175,6 +208,7 @@
       $('day').hidden = !day;
       document.title = day ? 'The whole day — Hours by Dennis Mo' :
         held === null ? 'Hours — Wallpapers by Dennis Mo' : `${p.title} — Hours by Dennis Mo`;
+      drawFilters(day);
       if (day) drawDay(); else drawNow();
     };
 
@@ -198,7 +232,7 @@
 
     const keep = () => { try { history.replaceState(null, '', `#${photos[index].id}`); } catch { /* opened as a file */ } };
     const step = (d) => {
-      index = (index + d + count) % count;
+      index = (index + d + photos.length) % photos.length;
       held = photos[index].start;
       keep();
       draw();
@@ -231,14 +265,24 @@
       if (Math.abs(x) > 40 && Math.abs(x) > Math.abs(y) * 1.5) step(x < 0 ? 1 : -1);
     });
 
-    document.querySelectorAll('.bar button').forEach((button, _, all) => button.addEventListener('click', () => {
-      grid.dataset.show = button.dataset.show;
-      all.forEach((b) => b.setAttribute('aria-pressed', b === button));
-    }));
+    const changeSequence = (kind) => {
+      select(kind);
+      index = photoAt(held ?? clock());
+      if (held !== null) keep();
+      if (view === 'day') { dayTop = 0; scrollTo(0, 0); }
+      draw();
+    };
 
-    const phones = photos.filter((p) => p.tall).length;
-    const totals = { all: count, desktop: count - phones, phone: phones };
-    document.querySelectorAll('[data-count]').forEach((el) => set(el, String(totals[el.dataset.count])));
+    filters.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (!button || button.getAttribute('aria-pressed') === 'true') return;
+      if (button.dataset.show) preferred = button.dataset.show;
+      if (button.dataset.weather) weather = button.dataset.weather;
+      changeSequence(button.dataset.show || format);
+    });
+    portrait.addEventListener('change', () => {
+      if (preferred === null && held === null) changeSequence(automatic());
+    });
 
     // Follow the clock while the page stays open.
     const tick = () => {

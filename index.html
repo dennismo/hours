@@ -16,18 +16,42 @@
 <meta name="theme-color" content="#cab6ac">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/ysabeau.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="hours.css?v=2">
+<link rel="stylesheet" href="hours.css?v=3">
 <!-- These two run before the page draws, so it opens in the right color. -->
-<script src="photos.js"></script>
-<script src="hours.js?v=2"></script>
+<script src="photos.js?v=3"></script>
+<script src="hours.js?v=3"></script>
 </head>
 <body>
 
 <div id="now" class="now">
   <main class="text">
-    <div>
+    <div id="intro">
       <h1 tabindex="-1">Hours</h1>
-      <p><span data-count="all">72</span> wallpapers by <a href="https://www.dennis-mo.com/">Dennis Mo</a>, set across one day by the light in them. The page follows your clock.</p>
+      <p><span data-count="all">90</span> wallpapers by <a href="https://www.dennis-mo.com/">Dennis Mo</a>, set across one day by the light in them. The page follows your clock.</p>
+    </div>
+    <div id="filters" class="filters">
+      <div role="group" aria-label="Orientation">
+        <button type="button" data-show="all">All <span data-count="all"></span></button>
+        <button type="button" data-show="desktop" title="Horizontal">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="1.3"/></svg>
+          <span class="orientation">Horizontal</span><span data-count="desktop"></span>
+        </button>
+        <button type="button" data-show="phone" title="Vertical">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="1.3"/></svg>
+          <span class="orientation">Vertical</span><span data-count="phone"></span>
+        </button>
+      </div>
+      <div role="group" aria-label="Weather">
+        <button type="button" data-weather="all">All<span class="weather-label"> weather</span></button>
+        <button type="button" data-weather="cloudy" title="Cloud, mist or rain">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 18.5h11a4.6 4.6 0 0 0 .1-9.2A6.6 6.6 0 0 0 5.4 9a4.9 4.9 0 0 0 1.6 9.5Z"/></svg>
+          Cloudy
+        </button>
+        <button type="button" data-weather="sunny">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1m0-15.6-2.1 2.1M6.3 17.7l-2.1 2.1"/></svg>
+          Sunny
+        </button>
+      </div>
     </div>
     <div>
       <div aria-live="polite">
@@ -50,7 +74,7 @@
       <button id="earlier" type="button">Earlier</button>
       <button id="later" type="button">Later</button>
       <a id="back" href="#" hidden>Back to now</a>
-      <a class="end" href="#day"><span class="long">See the whole day</span><span class="short">All photos</span></a>
+      <a class="end" href="#day"><span class="long">See the whole day</span><span class="short">Gallery</span></a>
     </div>
     <div class="scale" id="scale">
       <span class="label" style="left: 0"><span class="long">midnight</span><span class="short">12 am</span></span>
@@ -66,11 +90,8 @@
 </div>
 
 <main id="day" hidden>
-  <div class="bar">
+  <div class="bar" id="bar">
     <h1 tabindex="-1">Hours</h1>
-    <button type="button" data-show="all" aria-pressed="true">All <span data-count="all">72</span></button>
-    <button type="button" data-show="desktop" aria-pressed="false">Desktop <span data-count="desktop">48</span></button>
-    <button type="button" data-show="phone" aria-pressed="false">Phone <span data-count="phone">24</span></button>
     <a class="end" href="#">Back to now</a>
   </div>
   <div id="grid" class="grid"></div>
