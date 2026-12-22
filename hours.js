@@ -188,6 +188,7 @@
       previous?.classList.remove('on');
       stage.append(layer);
       displayed = p;
+      if (!previous) drawStack();
 
       const retire = () => {
         if (!layer.isConnected) return;
@@ -674,8 +675,15 @@
       }
       [-1, 1, 0].forEach((delta, i) => {
         if (changed) cards[i].dataset.side = delta;
-        cards[i].fetchPriority = delta ? 'low' : 'auto';
-        thumbnail(cards[i], preview(neighbour(delta), seconds));
+        const card = cards[i], p = preview(neighbour(delta), seconds);
+        // On the first visit, show the two paper colours until the photograph
+        // is visible. Even low-priority transfers can share its bandwidth.
+        if (delta && !displayed && view === 'now') {
+          card.style.backgroundColor = p.bg;
+          return;
+        }
+        card.fetchPriority = delta ? 'low' : 'auto';
+        thumbnail(card, p);
       });
       if (!menu.hidden) renderMenu(seconds);
     };
