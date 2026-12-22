@@ -1,0 +1,240 @@
+// Shows the photo for the current time of day. The photos, their times and colors are in photos.js.
+//
+// Addresses:  (none)          follows the visitor's clock
+//             #floating-gate  one photo, held in place
+//             #day            all of them, midnight to midnight
+(() => {
+  const photos = PHOTOS.map((p) => {
+    const [h, m] = p.at.split(':').map(Number);
+    return { ...p, start: h * 60 + m, tall: p.h > p.w };
+  }).sort((a, b) => a.start - b.start);
+  const count = photos.length;
+
+  const small = (p) => `photos/small/${p.id}.webp`;
+  const large = (p) => `photos/large/${p.id}.webp`;
+
+  const clock = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+  const say = (m) => `${(Math.floor(m / 60) + 11) % 12 + 1}:${String(m % 60).padStart(2, '0')} ${m < 720 ? 'am' : 'pm'}`;
+
+  // The last photo to have started by minute m. Before the first one starts, last night's still shows.
+  const photoAt = (m) => {
+    let i = count - 1;
+    while (i >= 0 && photos[i].start > m) i--;
+    return i < 0 ? count - 1 : i;
+  };
+
+  let view, held, index;   // 'now' or 'day'; the minute being held, or null to follow the clock; the photo showing
+
+  const read = () => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const i = photos.findIndex((p) => p.id === id);
+    view = id === 'day' ? 'day' : 'now';
+    held = i < 0 ? null : photos[i].start;
+    index = i < 0 ? photoAt(clock()) : i;
+  };
+
+  const paint = (p) => {
+    const root = document.documentElement.style;
+    root.setProperty('--bg', p.bg);
+    root.setProperty('--ink', p.ink);
+    document.querySelector('meta[name="theme-color"]').content = p.bg;
+    const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="${p.bg}" d="M0 0h32v32H0z"/><path fill="${p.ink}" d="M8 0h24v24H8z"/></svg>`;
+    document.querySelector('link[rel="icon"]').href = 'data:image/svg+xml,' + encodeURIComponent(icon);
+  };
+
+  read();
+  paint(photos[index]);
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const $ = (id) => document.getElementById(id);
+    const stage = $('photo'), save = $('save'), range = $('range'), grid = $('grid');
+
+    // Photos fade over one another. Each opens with its small file, then the large one lands on top.
+    const layers = new Map();
+    let settle;
+
+    const show = async (p) => {
+      let layer = layers.get(p.id);
+      if (!layer) {
+        layer = document.createElement('div');
+        layer.className = p.tall ? 'tall' : 'wide';
+        layer.style.aspectRatio = `${p.w} / ${p.h}`;
+        const img = new Image();
+        img.alt = '';
+        img.src = small(p);
+        layer.append(img);
+        stage.append(layer);
+      }
+      layers.delete(p.id);
+      layers.set(p.id, layer);
+
+      try { await layer.firstChild.decode(); } catch { /* keep going: the large file may still load */ }
+      if (photos[index] !== p) return;
+      for (const other of layers.values()) other.classList.toggle('on', other === layer);
+      for (const [id, old] of layers) {
+        if (layers.size <= 8) break;
+        layers.delete(id);
+        old.remove();
+      }
+
+      clearTimeout(settle);
+      settle = setTimeout(async () => {
+        if (layer.childElementCount < 2) {
+          const img = new Image();
+          img.alt = '';
+          img.src = large(p);
+          try { await img.decode(); } catch { return; }
+          if (layer.childElementCount < 2) layer.append(img);
+        }
+        if (photos[index] === p) [1, count - 1].forEach((d) => { new Image().src = large(photos[(index + d) % count]); });
+      }, 120);
+    };
+
+    const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+
+    const drawTime = () => {
+      const m = held ?? clock(), at = `${m / 14.4}%`, time = $('time');
+      $('hand').style.left = at;
+      set(time, say(m));
+      time.style.left = m > 1340 ? 'auto' : at;
+      time.style.right = m > 1340 ? `${100 - m / 14.4}%` : 'auto';
+      time.style.transform = m > 1340 || m < 60 ? 'none' : 'translateX(-50%)';
+      range.value = m;
+      range.setAttribute('aria-valuetext', `${say(m)}, ${photos[index].title}`);
+    };
+
+    const drawNow = () => {
+      const p = photos[index];
+      set($('title'), p.title);
+      set($('place'), p.place);
+      set($('kind'), p.tall ? 'For phone' : 'For desktop');
+      set($('size'), `${p.w} × ${p.h}, ${p.mb.toFixed(1)} MB`);
+      stage.setAttribute('aria-label', p.alt);
+      save.href = `${DOWNLOADS}${p.id}.jpg`;
+      save.download = save.pathname.split('/').pop();
+      save.target = save.origin === location.origin ? '' : '_blank';   // browsers only save files from the same address
+      save.setAttribute('aria-label', `Download ${p.title}`);
+      $('back').hidden = held === null;
+      drawTime();
+      show(p);
+    };
+
+    const markNow = () => {
+      const now = photoAt(clock());
+      photos.forEach((p, i) => set(grid.children[i].firstChild, say(p.start) + (i === now ? ', now' : '')));
+    };
+
+    const drawDay = () => {
+      if (!grid.childElementCount) {
+        grid.append(...photos.map((p) => {
+          const tile = document.createElement('a'), time = document.createElement('span'), img = new Image();
+          tile.className = 'tile';
+          tile.href = `#${p.id}`;
+          tile.title = `${p.title}, ${p.place}`;
+          tile.dataset.kind = p.tall ? 'phone' : 'desktop';
+          tile.style.setProperty('--bg', p.bg);
+          tile.style.setProperty('--ink', p.ink);
+          img.loading = 'lazy';
+          img.alt = p.title;
+          img.width = p.w;
+          img.height = p.h;
+          img.style.width = `${Math.min(1, p.w / p.h / 1.5) * 100}%`;   // every thumbnail comes out the same height
+          img.src = small(p);
+          tile.append(time, img);
+          return tile;
+        }));
+      }
+      markNow();
+    };
+
+    const draw = () => {
+      const p = photos[index], day = view === 'day';
+      paint(p);
+      $('now').hidden = day;
+      $('day').hidden = !day;
+      document.title = held === null ? 'Wallpapers by Dennis Mo' : `${p.title}, a wallpaper by Dennis Mo`;
+      if (day) drawDay(); else drawNow();
+    };
+
+    // Links change the address, and the page follows it, so Back and shared links work.
+    let dayTop = 0;
+    history.scrollRestoration = 'manual';
+    addEventListener('scroll', () => { if (view === 'day') dayTop = scrollY; }, { passive: true });
+    const follow = () => {
+      const from = view;
+      read();
+      draw();
+      if (view === from) return;
+      scrollTo(0, view === 'day' ? dayTop : 0);
+      $(view).querySelector('h1').focus({ preventScroll: true });
+    };
+    addEventListener('hashchange', follow);
+    document.querySelectorAll('a[href="#"]').forEach((a) => a.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (location.hash) location.hash = ''; else follow();
+    }));
+
+    const keep = () => { try { history.replaceState(null, '', `#${photos[index].id}`); } catch { /* opened as a file */ } };
+    const step = (d) => {
+      index = (index + d + count) % count;
+      held = photos[index].start;
+      keep();
+      draw();
+    };
+
+    $('earlier').addEventListener('click', () => step(-1));
+    $('later').addEventListener('click', () => step(1));
+
+    range.addEventListener('input', () => {
+      held = Number(range.value);
+      index = photoAt(held);
+      draw();
+    });
+    range.addEventListener('change', keep);
+
+    addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.target === range) return;
+      if (view === 'now' && e.key === 'ArrowLeft') step(-1);
+      if (view === 'now' && e.key === 'ArrowRight') step(1);
+      if (view === 'day' && e.key === 'Escape') location.hash = '';
+    });
+
+    let from = null;
+    stage.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') from = [e.clientX, e.clientY]; });
+    stage.addEventListener('pointercancel', () => { from = null; });
+    stage.addEventListener('pointerup', (e) => {
+      if (!from) return;
+      const x = e.clientX - from[0], y = e.clientY - from[1];
+      from = null;
+      if (Math.abs(x) > 40 && Math.abs(x) > Math.abs(y) * 1.5) step(x < 0 ? 1 : -1);
+    });
+
+    document.querySelectorAll('.bar button').forEach((button, _, all) => button.addEventListener('click', () => {
+      grid.dataset.show = button.dataset.show;
+      all.forEach((b) => b.setAttribute('aria-pressed', b === button));
+    }));
+
+    const phones = photos.filter((p) => p.tall).length;
+    const totals = { all: count, desktop: count - phones, phone: phones };
+    document.querySelectorAll('[data-count]').forEach((el) => set(el, String(totals[el.dataset.count])));
+
+    // Follow the clock while the page stays open.
+    const tick = () => {
+      if (view === 'day') return markNow();
+      if (held !== null) return;
+      const i = photoAt(clock());
+      if (i === index) return drawTime();
+      index = i;
+      draw();
+    };
+    setInterval(tick, 5000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+
+    draw();
+
+    // Fetch the small files once the page is quiet, so dragging through the day is instant.
+    addEventListener('load', () => setTimeout(() => {
+      if (!navigator.connection?.saveData) photos.forEach((p) => { new Image().src = small(p); });
+    }, 1500));
+  });
+})();

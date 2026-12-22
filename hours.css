@@ -1,0 +1,179 @@
+@font-face {
+  font-family: 'Ysabeau';
+  src: url('fonts/ysabeau.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+/* hours.js sets --bg and --ink from the photo that is showing. */
+:root {
+  --bg: #cab6ac;
+  --ink: #3d221a;
+  --rule: color-mix(in srgb, currentColor 38%, transparent);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg);
+  color: var(--ink);
+  font: 500 clamp(19px, 1.46vw, 27px)/1.36 'Ysabeau', 'Gill Sans', 'Optima', sans-serif;
+  font-feature-settings: 'lnum';
+  -webkit-font-smoothing: antialiased;
+  transition: background-color .6s ease, color .6s ease;
+}
+
+h1, h2, p { margin: 0; }
+h1, h2 { font-size: inherit; font-weight: 700; }
+h1:focus { outline: 0; }
+::selection { background: var(--ink); color: var(--bg); }
+
+a, button {
+  color: inherit;
+  text-decoration: underline 1px var(--rule);
+  text-underline-offset: .24em;
+}
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+a:hover, button:hover { text-decoration-color: currentColor; }
+a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+
+/* One photo, held in the top right corner. The page color fills the rest. */
+.now {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max(50vw, min(75vw, calc((100vh - 180px) * 1.5)));
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+.text {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 28px 24px 0 32px;
+}
+.save {
+  display: inline-block;
+  margin: 14px 0 10px;
+  padding: .42em 1.1em .5em;
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color .6s ease, color .6s ease;
+}
+.save:hover { text-decoration: underline 1px; }
+
+.photo {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.photo > div {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  opacity: 0;
+  transition: opacity .5s ease;
+}
+.photo > .on { opacity: 1; }
+.photo img { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.foot {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-bottom: 16px;
+}
+.controls, .bar { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.controls { padding: 14px 32px 0; }
+.end { margin-left: auto; }
+
+/* The day, midnight to midnight, with a mark on every hour and a taller one every six. */
+.scale { position: relative; height: 56px; margin: 34px 32px 0; }
+.scale::before {
+  content: '';
+  position: absolute;
+  inset: 21px 0 auto;
+  height: 15px;
+  opacity: .55;
+  background:
+    linear-gradient(currentColor, currentColor) 0 7px / 100% 1px no-repeat,
+    linear-gradient(90deg, currentColor 1px, transparent 1px) 0 3px / calc((100% - 1px) / 24) 9px repeat-x,
+    linear-gradient(90deg, currentColor 1px, transparent 1px) 0 0 / calc((100% - 1px) / 4) 15px repeat-x;
+}
+.label { position: absolute; top: 37px; font-size: 16px; white-space: nowrap; }
+.label.mid { transform: translateX(-50%); }
+.hand { position: absolute; top: 9px; width: 3px; height: 25px; margin-left: -1px; background: currentColor; }
+.time { position: absolute; top: -20px; font-weight: 700; white-space: nowrap; }
+#range {
+  position: absolute;
+  top: 4px;
+  left: -10px;
+  width: calc(100% + 20px);
+  height: 48px;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+}
+.scale:has(#range:focus-visible) { outline: 2px solid currentColor; outline-offset: 10px; }
+
+/* The whole day. Each tile takes its own photo's colors. */
+.bar { padding: 28px 24px 26px; }
+.bar [aria-pressed='true'] { font-weight: 700; text-decoration: none; }
+.grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  aspect-ratio: 16 / 15;
+  padding: 20px 24px 24px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.tile img { display: block; height: auto; }
+.tile:hover { text-decoration: underline 1px; }
+.tile:focus-visible { outline-offset: -6px; }
+.grid[data-show='desktop'] [data-kind='phone'],
+.grid[data-show='phone'] [data-kind='desktop'] { display: none; }
+
+.noscript { padding: 28px 32px; }
+
+@media (max-width: 900px) {
+  .now { display: flex; flex-direction: column; }
+  .photo { aspect-ratio: 1; }
+  .photo > .wide { width: 100%; height: auto; }
+  .foot { flex-direction: column-reverse; padding: 0; }
+  .scale { margin: 34px 20px 0; }
+  .controls { padding: 8px 20px 0; }
+  .controls > *, .bar > a, .bar > button { padding-block: 9px; }
+  .controls, .bar { row-gap: 0; }
+  .controls .end { margin-left: 0; }
+  .text { order: 3; flex-direction: column-reverse; justify-content: flex-end; gap: 26px; padding: 26px 20px 32px; }
+  .bar { padding: 14px 16px; align-items: center; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  .tile { padding: 14px 16px 16px; }
+}
+
+@media (max-width: 400px) {
+  .label { font-size: 15px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body, .save, .photo > div { transition: none; }
+}
