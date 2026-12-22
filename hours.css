@@ -24,18 +24,20 @@ body {
   font: 500 clamp(19px, 1.46vw, 27px)/1.36 'Ysabeau', 'Gill Sans', 'Optima', sans-serif;
   font-feature-settings: 'lnum';
   -webkit-font-smoothing: antialiased;
-  transition: background-color .6s ease, color .6s ease;
 }
 
 h1, h2, p { margin: 0; }
 h1, h2 { font-size: inherit; font-weight: 700; }
 h1:focus { outline: 0; }
+#intro a { white-space: nowrap; }
+#intro .motto, #intro .count-line { display: block; }
 ::selection { background: var(--ink); color: var(--bg); }
 
 a, button {
   color: inherit;
   text-decoration: underline 1px var(--rule);
   text-underline-offset: .24em;
+  transition: text-decoration-color .18s ease;
 }
 button {
   padding: 0;
@@ -54,6 +56,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   grid-template-rows: auto 1fr;
   min-height: 100vh;
   min-height: 100svh;
+  transition: opacity .25s ease;
 }
 .text {
   display: flex;
@@ -62,6 +65,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   padding: 28px 24px 0 32px;
 }
 .save {
+  position: relative;
   display: inline-block;
   margin: 14px 0 10px;
   padding: .42em 1.1em .5em;
@@ -69,26 +73,39 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   color: var(--bg);
   font-weight: 700;
   text-decoration: none;
-  transition: background-color .6s ease, color .6s ease;
+  transition: transform .22s cubic-bezier(.18,.72,.25,1);
 }
-.save:hover { text-decoration: underline 1px; }
+.save::after {
+  content: '';
+  position: absolute;
+  bottom: .43em;
+  left: 1.1em;
+  right: 1.1em;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform .28s cubic-bezier(.18,.72,.25,1);
+}
+.save:is(:hover,:focus-visible)::after { transform: none; transform-origin: left; }
+.save:active { transform: scale(.97); }
 
 .photo {
   position: relative;
   aspect-ratio: 3 / 2;
   overflow: hidden;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
+  cursor: zoom-in;
 }
-.photo > div {
+.photo > div { position: absolute; inset: 0; background: var(--bg); }
+.photo img {
   position: absolute;
-  top: 0;
   inset: 0;
+  width: 100%;
   height: 100%;
-  opacity: 0;
-  transition: opacity .5s ease;
+  object-fit: contain;
+  transition: translate .35s cubic-bezier(.16,.7,.24,1);
 }
-.photo > .on { opacity: 1; }
-.photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 
 .foot {
   grid-column: 1 / -1;
@@ -126,18 +143,18 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   background: currentColor;
   border-radius: 50%;
   opacity: .58;
-  transform: translateY(var(--lift, 0px));
+  transform: translateY(calc(var(--row, 0px) + var(--lift, 0px)));
+  transition: left .44s cubic-bezier(.22,.8,.25,1), transform .22s cubic-bezier(.22,.75,.3,1), opacity .22s ease;
 }
-.marks .current { opacity: 1; transform: translateY(-8px) scale(1.8); }
+.marks .current { z-index: 1; opacity: 1; transform: translateY(-8px) scale(1.8); }
 .marks .muted { opacity: 0; transform: translateY(5px) scale(.2); }
 .hand { position: absolute; top: 13px; width: 2px; height: 17px; margin-left: -1px; background: currentColor; }
-.time { position: absolute; top: -20px; font-weight: 700; white-space: nowrap; }
+.time { position: absolute; font-variant-numeric: tabular-nums; top: -20px; font-weight: 700; white-space: nowrap; }
 @media (max-width: 700px) {
   .marks i { width: 2px; height: 2px; margin-left: -1px; }
   .marks .current { transform: translateY(-8px) scale(2.5); }
 }
-.marks i { transition: left .44s cubic-bezier(.22,.8,.25,1), transform .22s cubic-bezier(.22,.75,.3,1), opacity .22s ease; }
-.glide .hand, .glide .time { transition: left .34s cubic-bezier(.22,.8,.24,1); }
+.glide .hand { transition: left .34s cubic-bezier(.22,.8,.24,1); }
 #range {
   position: absolute;
   top: 4px;
@@ -149,7 +166,68 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   cursor: ew-resize;
   touch-action: pan-y;
 }
-.scale:has(#range:focus-visible) { outline: 2px solid currentColor; outline-offset: 10px; }
+.peek {
+  --width: 108px;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .14s ease;
+}
+.peek.active { opacity: 1; }
+.peek::after {
+  content: '';
+  position: absolute;
+  left: var(--at);
+  top: 10px;
+  height: 19px;
+  width: 1px;
+  opacity: .68;
+  background: currentColor;
+}
+.peek > div {
+  position: absolute;
+  bottom: calc(100% - 6px);
+  left: clamp(0px, calc(var(--at) - var(--width) / 2), 100% - var(--width));
+  width: var(--width);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  text-align: center;
+  transform: translateY(5px) scale(.96);
+  transform-origin: bottom;
+  transition: transform .22s cubic-bezier(.22,.76,.22,1);
+}
+.peek.active > div { transform: none; }
+.peek img {
+  display: block;
+  margin: 0 auto 4px;
+  height: 72px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 2px;
+  box-shadow: 0 3px 12px #0002, 0 0 0 1px #fff8;
+}
+.peek.portrait { --width: 86px; }
+.peek.portrait img { height: 78px; }
+.controls > *, .time { transition: opacity .18s, text-decoration-color .18s ease; }
+.glide .time { transition: left .34s cubic-bezier(.22,.8,.24,1), opacity .18s; }
+.peek.active.near-hand ~ .time { opacity: 0; }
+@media (min-width: 961px), (min-width: 901px) and (min-height: 541px) {
+  .foot:has(.peek.active) .controls.near-start > :not(.end),
+  .foot:has(.peek.active) .controls.near-end > .end { opacity: 0; }
+}
+.scale:has(#range:focus-visible) .hand::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  background: var(--bg);
+}
 
 /* The whole day. Each tile takes its own photo's colors. */
 .bar { padding: 16px 24px; align-items: center; }
@@ -166,11 +244,66 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   line-height: 1.2;
   text-decoration: none;
 }
-.tile img { display: block; width: 100%; height: auto; aspect-ratio: 3/2; object-fit: contain; }
-.tile:hover { text-decoration: underline 1px; }
+.tile-label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  overflow: hidden;
+  line-height: 1.35;
+}
+.tile-label > span {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: translate .3s cubic-bezier(.2,.75,.22,1), opacity .24s;
+}
+.tile-label > :last-child { translate: 0 95%; opacity: 0; font-weight: 650; }
+.tile[aria-current] .tile-label::after {
+  grid-area: 1 / 2;
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-inline-start: .35em;
+  border-radius: 50%;
+  background: currentColor;
+}
+.tile img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3/2;
+  object-fit: contain;
+  transition: translate .34s cubic-bezier(.2,.75,.22,1);
+  animation: develop .38s cubic-bezier(.18,.57,.24,1) calc(var(--order) * 16ms) backwards;
+}
+@keyframes develop {
+  from { opacity: .48; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (hover: hover) {
+  .tile:is(:hover,:focus-visible) .tile-label > :first-child { opacity: 0; translate: 0 -95%; }
+  .tile:is(:hover,:focus-visible) .tile-label > :last-child { opacity: 1; translate: 0; }
+  .tile:is(:hover,:focus-visible) img:not(.receiving) { translate: 0 -3px; }
+}
+.travel {
+  position: fixed;
+  transform-origin: top left;
+  z-index: 8;
+  pointer-events: none;
+  object-fit: contain;
+}
+.receiving { opacity: 0; }
+.tile img.receiving { transition: none; translate: none; }
+@media (min-width: 981px) {
+  .bar { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+  .tile { scroll-margin-top: 90px; }
+}
 .tile:focus-visible { outline-offset: -6px; }
+/* In the mixed grid the two orientations get comparable image area. */
 .grid[data-show='phone'] .tile { aspect-ratio: 2 / 3; gap: 12px; }
-.grid[data-show='phone'] img { height: 0; flex: 1; }
+.grid[data-show='all'] .tile { aspect-ratio: 7 / 8; gap: 12px; }
+.grid:is([data-show='phone'],[data-show='all']) img { height: 0; flex: 1; }
 
 .noscript { padding: 28px 32px; }
 
@@ -190,21 +323,45 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   .tile { padding: 14px 16px 16px; }
 }
 
+@media (min-width: 901px) and (max-width: 1160px) {
+  .tile { font-size: 16px; padding: 14px; }
+}
 @media (max-width: 400px) {
   .label { font-size: 15px; }
 }
 
 /* Keep the controls stationary as the photographs change shape. */
 .photo-actions { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
-#copy { min-height: 44px; }
+#copy { position: relative; min-width: 4em; min-height: 44px; text-align: left; }
+#copy.done { text-decoration: none; }
+#copy::after {
+  content: '';
+  display: inline-block;
+  width: .48em;
+  height: .25em;
+  position: absolute;
+  top: calc(50% - .18em);
+  right: .05em;
+  border-left: 1.5px solid;
+  border-bottom: 1.5px solid;
+  opacity: 0;
+  transform: translateY(.2em) rotate(-45deg) scale(.6);
+  transition: opacity .17s, transform .3s cubic-bezier(.18,.9,.32,1.32);
+}
+#copy.done::after { opacity: 1; transform: rotate(-45deg); }
 .short { display: none; }
 
 @media (min-width: 901px) and (max-width: 1240px) {
   .now { grid-template-columns: minmax(310px, 1fr) minmax(0, min(70vw, calc((100vh - 180px) * 1.5))); }
 }
 @media (max-width: 900px) {
-  .photo { width: 100%; aspect-ratio: 3 / 2; }
-  .photo[data-kind="phone"] { aspect-ratio: auto; height: min(150vw, max(53svh, 100svh - 330px)); }
+  .photo {
+    width: 100%;
+    aspect-ratio: auto;
+    height: 66.6667vw;
+    transition: height .48s cubic-bezier(.32,.05,.18,1);
+  }
+  .photo[data-kind="phone"] { height: min(150vw, max(53svh, 100svh - 330px)); }
   .foot { padding-top: 4px; }
   .controls { align-items: center; column-gap: clamp(14px, 4vw, 24px); }
   .controls .end { margin-left: auto; }
@@ -215,6 +372,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   .scale { margin-top: 36px; }
   .controls { justify-content: space-between; font-size: clamp(15.5px, 4.6vw, 19px); column-gap: 6px; }
   .controls .end { margin-left: 0; }
+  /* Keep the next tap on the same control when leaving the live clock. */
+  #back[hidden] { display: block !important; visibility: hidden; pointer-events: none; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tile { font-size: 16px; padding: 14px; }
 }
@@ -245,7 +404,65 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   background: var(--bg);
 }
 #image-error { flex-direction: column; }
-.loading { pointer-events: none; animation: appear .24s both; }
+.loading {
+  inset: auto 50% 15px auto;
+  transform: translateX(50%);
+  width: max-content;
+  padding: .32em .8em .4em;
+  border-radius: 2em;
+  font-size: 16px;
+  pointer-events: none;
+  animation: appear .24s both;
+}
+
+/* The same frame moves into the viewer, so playback and gestures continue. */
+.frame { position: relative; }
+.photo:focus { outline: none; }
+body:has(#viewer[open]) .now { opacity: 0; }
+.photo.swiping img { translate: var(--pull) 0; transition: none; }
+#enlarge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .24s;
+}
+.frame:has(#enlarge[hidden]) .photo { cursor: default; }
+#enlarge svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+#enlarge:focus-visible, #viewer #enlarge:hover { opacity: 1; }
+#viewer .open, .stage .close { display: none; }
+html:has(#viewer[open]) { overflow: hidden; }
+#viewer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  overflow: hidden;
+  color: var(--ink);
+  background: transparent;
+}
+#viewer::backdrop { background: var(--bg); animation: appear .26s both; }
+#viewer .frame, #viewer .photo { width: 100%; height: 100%; aspect-ratio: auto; transition: none; }
+#viewer .photo { cursor: zoom-out; }
+#viewer #enlarge { pointer-events: auto; }
+#viewer #enlarge:not(:hover,:focus-visible) { animation: hint 2.4s both; }
+@keyframes hint {
+  from { opacity: 0; }
+  18%, 78% { opacity: 1; }
+  to { opacity: 0; }
+}
 
 /* The fine outer ring measures the five seconds each photo stays on screen. */
 #play { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
@@ -265,18 +482,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   position: relative;
   padding: 3px;
   border-radius: 25px;
-  background: color-mix(in srgb, currentColor 9%, transparent);
-}
-.filters [role="group"]::before {
-  content: '';
-  position: absolute;
-  inset: 3px auto 3px 0;
-  width: var(--w, 0px);
-  transform: translateX(var(--x, 0px));
-  border-radius: inherit;
-  background: currentColor;
-  pointer-events: none;
-  transition: transform .38s cubic-bezier(.22,.85,.22,1), width .38s cubic-bezier(.22,.85,.22,1);
+  background: color-mix(in srgb, currentColor calc(9% * var(--wash, 1)), transparent);
 }
 .filters button {
   position: relative;
@@ -288,9 +494,24 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   padding: 0 .8em;
   min-height: 38px;
   border-radius: inherit;
-  transition: color .28s;
+  transition: background-color .24s;
 }
-.filters button[aria-pressed="true"] { color: var(--bg); }
+.inverse {
+  --edge: calc(var(--x, 0px) - var(--offset, 0px));
+  display: flex;
+  align-items: inherit;
+  justify-content: inherit;
+  gap: inherit;
+  position: absolute;
+  inset: 0;
+  color: var(--bg);
+  background: var(--ink);
+  pointer-events: none;
+  clip-path: inset(0 calc(100% - var(--edge) - var(--w, 0px)) 0 var(--edge) round 25px);
+}
+/* Interpolate between choices only within the same switch. The gallery
+   has an extra option and a different track width. */
+.sliding .inverse { transition: clip-path .38s cubic-bezier(.22,.85,.22,1); }
 .filters button:focus-visible { outline-color: var(--ink); }
 .filters svg {
   width: 1.34em;
@@ -341,7 +562,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
 }
 @media (max-width: 389px) {
   .now .filters { padding-inline: 12px; }
-
 }
 @media (max-width: 374px) {
   .back-prefix { display: none; }
@@ -375,7 +595,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   height: 56px;
   border-radius: 7px;
 }
-#theme-trigger svg { width: 14px; height: 14px; }
+/* Match Ysabeau's x-height while the font loads. The chevron keeps its space. */
+.theme-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: 'Ysabeau', Arial, sans-serif;
+  font-size-adjust: .421;
+}
+#theme-trigger svg { width: 14px; height: 14px; flex-shrink: 0; }
 #theme-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
 .stack { position: relative; width: 64px; height: 38px; margin-inline: 5px 6px; flex-shrink: 0; }
 .stack img {
@@ -389,16 +617,16 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   border: 1.5px solid color-mix(in srgb, var(--bg) 45%, white);
   border-radius: 3px;
   transform-origin: center 80%;
-  transition: transform .4s cubic-bezier(.2,.85,.25,1.15), border-color .6s;
+  transition: transform .46s cubic-bezier(.18,.85,.28,1.13), border-color .6s;
 }
-.stack img:first-child { transform: translate(-6px,-1px) rotate(-13deg); }
-.stack img:nth-child(2) { transform: translate(7px,-1px) rotate(12deg); }
-.stack img:last-child { transform: translateY(2px) rotate(-2deg); }
-#theme-trigger:is(:hover,[aria-expanded=true]) img:first-child { transform: translate(-10px,-3px) rotate(-20deg); }
-#theme-trigger:is(:hover,[aria-expanded=true]) img:nth-child(2) { transform: translate(10px,-3px) rotate(19deg); }
-#theme-trigger:is(:hover,[aria-expanded=true]) img:last-child { transform: translateY(4px); }
+.stack img[data-side="-1"] { transform: translate(-6px,-1px) rotate(-13deg); }
+.stack img[data-side="1"] { transform: translate(7px,-1px) rotate(12deg); }
+.stack img[data-side="0"] { z-index: 1; transform: translateY(2px) rotate(-2deg); }
+#theme-trigger:is(:hover,[aria-expanded=true]) img[data-side="-1"] { transform: translate(-10px,-3px) rotate(-20deg); }
+#theme-trigger:is(:hover,[aria-expanded=true]) img[data-side="1"] { transform: translate(10px,-3px) rotate(19deg); }
+#theme-trigger:is(:hover,[aria-expanded=true]) img[data-side="0"] { transform: translateY(4px); }
 @media (hover: hover) {
-  .timelines button:not(#theme-trigger):hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+  .timelines button:not(#theme-trigger):hover { background: color-mix(in srgb, currentColor calc(9% * var(--wash, 1)), transparent); }
   #previous-theme:hover svg { transform: translateY(-3px); }
   #next-theme:hover svg { transform: translateY(3px); }
 }
@@ -418,11 +646,18 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   background: var(--bg);
   box-shadow: 0 12px 46px #0002, 0 3px 8px #0001;
   font-size: 18px;
-  animation: open-menu .3s cubic-bezier(.2,.8,.26,1);
+  transition: opacity .16s ease, transform .22s cubic-bezier(.22,.8,.26,1);
+  transition-behavior: allow-discrete;
+  transition-property: opacity, transform, display;
 }
-@keyframes open-menu {
-  from { opacity: 0; transform: translateY(-8px) scale(.97); }
-  to { opacity: 1; transform: none; }
+#theme-menu[hidden] {
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-4px) scale(.98);
+  transition-duration: .14s;
+}
+@starting-style {
+  #theme-menu:not([hidden]) { opacity: 0; transform: translateY(-8px) scale(.96); }
 }
 .menu-heading {
   display: flex;
@@ -441,14 +676,24 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   padding: 4px 12px;
   text-align: left;
   text-decoration: none;
+  position: relative;
+  isolation: isolate;
   border-radius: 9px;
-  transition: background-color .18s;
 }
-#choices button[aria-pressed=true] {
-  background: color-mix(in srgb, currentColor 10%, transparent);
-  font-weight: 700;
+#choices button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in srgb, currentColor calc(16% * var(--wash, 1)), transparent);
+  opacity: 0;
+  transition: opacity .18s;
 }
-#choices button:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+#choices button[aria-pressed=true] { font-weight: 700; }
+#choices button[aria-pressed=true]::before { opacity: .625; }
+#choices button:hover::before { opacity: 1; }
+#choices button:hover span { text-decoration: underline 1px var(--rule); text-underline-offset: .2em; }
 #choices button:focus-visible { outline-offset: -2px; }
 #choices img { width: 100%; height: clamp(38px, 6.1vh, 46px); object-fit: contain; border-radius: 2px; }
 #choices i {
@@ -482,12 +727,74 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
 }
 @media (max-width: 389px) {
   .now .timelines { font-size: 17px; }
-  .now .stack { margin-inline: -6px -4px; transform: scale(.8); }
+  .now .stack { margin-inline: -6px -1px; transform: scale(.8); }
   .now #theme-trigger { gap: 5px; }
 }
 @media (max-width: 359px) {
-  .now #previous-theme { display: none; }
-  .now .timelines { width: 184px; }
-  .now .stack { margin-inline: -8px; transform: scale(.72); }
+  .now .filters { padding-inline: 8px; gap: 8px; }
+  .now .timelines { width: 202px; font-size: 16px; }
+  .now .timelines button:not(#theme-trigger) { flex-basis: 32px; min-width: 32px; }
+  .now #theme-trigger { gap: 3px; }
+  .now .stack { margin-inline: -10px -6px; transform: scale(.64); }
   #choices button { grid-template-columns: 48px 4.6em 1fr; gap: 8px; padding-inline: 8px; }
+}
+
+/* A phone on its side has room for the controls alongside the print. */
+@media (min-width: 568px) and (max-width: 960px) and (max-height: 540px) {
+  .now {
+    display: grid;
+    grid-template-columns: clamp(326px, 40vw, 368px) minmax(0, 1fr);
+    grid-template-rows: 68px minmax(min-content, calc(100svh - 213px)) auto auto;
+    font-size: 17px;
+  }
+  .text { display: contents; }
+  .now .filters {
+    grid-area: 1 / 1;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 10px;
+    width: 100%;
+    gap: 10px;
+  }
+  .now .filters [data-show] { min-width: 44px; padding: 0; }
+  .now .orientation { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .now .timelines { width: 100%; min-width: 0; font-size: 16px; }
+  .now .timelines button:not(#theme-trigger) { min-width: 32px; flex-basis: 32px; }
+  .now #theme-trigger { gap: 4px; }
+  .now .stack { margin-inline: -10px -6px; transform: scale(.68); }
+  .text > .caption { grid-area: 2 / 1; padding: 6px 18px; margin: 0; align-self: center; }
+  .save { margin: 8px 0; }
+  .stage { grid-area: 1 / 2 / 5; align-self: start; position: sticky; top: 0; }
+  .photo, .photo[data-kind="phone"] { width: 100%; height: 100vh; height: 100svh; }
+  .foot { grid-area: 3 / 1; justify-content: flex-start; flex-direction: column-reverse; padding: 0 0 8px; }
+  .controls { padding: 2px 15px 0; font-size: 16px; column-gap: 6px; justify-content: space-between; }
+  .controls .end { margin-left: 0; }
+  #back[hidden] { display: block !important; visibility: hidden; pointer-events: none; }
+  .back-prefix, .long { display: none; }
+  .short { display: inline; }
+  .scale { margin: 31px 18px 0; }
+  .label { font-size: 15px; }
+  #intro { grid-area: 4 / 1; padding: 18px 18px 24px; }
+}
+
+@media (min-width: 568px) and (max-width: 960px) and (max-height: 369px) {
+  .now { grid-template-rows: 60px minmax(min-content, calc(100svh - 262px)) 57px auto auto auto; }
+  .stage { grid-row: 1 / 7; }
+  .text > .caption { display: contents; }
+  .caption > [aria-live] { grid-area: 2 / 1; padding-inline: 18px; align-self: center; }
+  .photo-actions { grid-area: 3 / 1; padding-inline: 18px; }
+  .foot { grid-area: 4 / 1; }
+  .details { grid-area: 5 / 1; padding: 10px 18px 0; }
+  #intro { grid-area: 6 / 1; }
+}
+
+@media (min-width: 610px) and (max-height: 510px) {
+  #theme-menu { width: min(670px, 100vw - 20px); }
+  #choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(4, auto);
+    grid-auto-flow: column;
+  }
 }

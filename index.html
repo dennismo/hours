@@ -16,10 +16,10 @@
 <meta name="theme-color" content="#cab6ac">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/ysabeau.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="hours.css?v=7">
+<link rel="stylesheet" href="hours.css?v=8">
 <script defer src="photos.js?v=120"></script>
 <script defer src="timelines.js?v=2"></script>
-<script defer src="hours.js?v=7"></script>
+<script defer src="hours.js?v=8"></script>
 </head>
 <body>
 
@@ -37,7 +37,7 @@
   <main class="text">
     <div id="intro">
       <h1 tabindex="-1">hours</h1>
-      <p><span data-count="all">116</span> wallpapers by <a href="https://www.dennis-mo.com/">dennis mo</a> across seven timelines. one clock, multiple worlds.</p>
+      <p><span data-count="all">116</span> wallpapers by <a href="https://www.dennis-mo.com/">dennis mo</a> <span class="count-line">across seven timelines.</span> <span class="motto">one clock, multiple worlds.</span></p>
     </div>
     <div id="filters" class="filters">
       <div role="group" aria-label="orientation">
@@ -65,7 +65,7 @@
         </button>
       </div>
     </div>
-    <div>
+    <div class="caption">
       <div aria-live="polite">
         <h2 id="title"></h2>
         <p id="place"></p>
@@ -74,19 +74,29 @@
         <a id="save" class="save" rel="noopener noreferrer">download</a>
         <button id="copy" type="button" aria-live="polite">copy link</button>
       </div>
-      <p id="kind"></p>
-      <p id="size"></p>
+      <div class="details">
+        <p id="kind"></p>
+        <p id="size"></p>
+      </div>
     </div>
   </main>
 
   <div class="stage">
-    <div id="photo" class="photo" role="img"></div>
-    <div id="image-error" role="status" hidden>
-      <span>this photo couldn’t load.</span>
-      <button type="button" id="retry">try again</button>
-      <a id="original" target="_blank" rel="noopener noreferrer">open original</a>
+    <div class="frame">
+      <div id="photo" class="photo" role="img" tabindex="-1"></div>
+      <div id="image-error" role="status" hidden>
+        <span>this photo couldn’t load.</span>
+        <button type="button" id="retry">try again</button>
+        <a id="original" target="_blank" rel="noopener noreferrer">open original</a>
+      </div>
+      <span class="loading" id="loading" role="status" hidden>loading photo…</span>
+      <button type="button" id="enlarge" aria-label="view photograph larger" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path class="open" d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/>
+          <path class="close" d="m5 5 14 14M5 19 19 5"/>
+        </svg>
+      </button>
     </div>
-    <span class="loading" id="loading" hidden>loading photo…</span>
   </div>
 
   <div class="foot">
@@ -99,8 +109,8 @@
           <path class="pause" d="M14.8 13.5h3.7v13h-3.7zm6.7 0h3.7v13h-3.7z"/>
         </svg>
       </button>
-      <button id="earlier" type="button">earlier</button>
-      <button id="later" type="button">later</button>
+      <button id="earlier" type="button" aria-keyshortcuts="ArrowLeft" title="earlier (←)">earlier</button>
+      <button id="later" type="button" aria-keyshortcuts="ArrowRight" title="later (→)">later</button>
       <a id="back" href="#" hidden><span class="back-prefix">back to </span>now</a>
       <a class="end" href="#day"><span class="long">see the whole day</span><span class="short">gallery</span></a>
     </div>
@@ -111,6 +121,9 @@
       <span class="label mid" style="left: 75%">6 pm</span>
       <span class="label" style="right: 0"><span class="long">midnight</span><span class="short">12 am</span></span>
       <div class="marks" id="marks" aria-hidden="true"></div>
+      <div class="peek" id="peek" aria-hidden="true">
+        <div><img alt=""><span></span></div>
+      </div>
       <i class="hand" id="hand"></i>
       <span class="time" id="time"></span>
       <input id="range" type="range" min="0" max="86399" step="1" aria-label="time of day">
@@ -125,6 +138,8 @@
   </div>
   <div id="grid" class="grid"></div>
 </main>
+
+<dialog id="viewer" aria-label="photograph"></dialog>
 
 <div id="theme-menu" role="dialog" aria-label="choose a timeline" hidden>
   <div class="menu-heading"><strong>timelines</strong><span id="menu-time"></span></div>

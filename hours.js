@@ -69,10 +69,11 @@
     const gallery = target === 'day';
     // Keep every old #photo-id URL usable even when it lives outside moments.
     const containing = worlds.find(w => w.all.some(p => p.id === target));
-    world = named || containing || worlds[0];
+    // Shared links survive a photo moving out of its original timeline.
+    world = containing && !named?.all.some(p => p.id === target) ? containing : named || worlds[0];
     const pinned = world.all.find(p => p.id === target);
-    if (parsed && parsed !== 'all') preferred = parsed;
-    else if (!parsed && !pinned) preferred = null;
+    if (pinned) preferred = pinned.kind;
+    else if (parsed !== 'all') preferred = parsed || null;
     view = gallery ? 'day' : 'now';
     select(pinned?.kind || (gallery && parsed === 'all' ? 'all' : preferred || automatic()));
     const time = gallery ? parts[2] : target;
@@ -81,10 +82,69 @@
     index = photoAt(held ?? clock());
   };
 
-  const paint = (p) => {
+  // Hold sufficient contrast while a light scene gives way to a dark one.
+  // The page, controls and open picker share a single colour change.
+  const rgb = hex => hex.slice(1).match(/../g).map(pair => parseInt(pair, 16));
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  const light = channels => {
+    const [r, g, b] = channels.map(n => n <= 10 ? n / 3294.6 : ((n / 255 + .055) / 1.055) ** 2.4);
+    return .2126 * r + .7152 * g + .0722 * b;
+  };
+  const contrast = (a, b) => Math.max(a / b, b / a);
+  const readable = (bg, ink) => {
+    const paper = light(bg) + .05;
+    const enough = channels => contrast(paper, light(channels) + .05) >= 4.5;
+    if (enough(ink)) return ink;
+    const limit = paper > .229 ? [0, 0, 0] : [255, 255, 255];
+    let low = 0, high = 1;
+    for (let i = 0; i < 6; i++) {
+      const middle = (low + high) / 2;
+      if (enough(mix(ink, limit, middle))) high = middle;
+      else low = middle;
+    }
+    return mix(ink, limit, high);
+  };
+  // Tinted buttons have less contrast than the paper behind them. Limit
+  // the strongest tint (the 16% hover state) before it obscures the label.
+  const wash = (bg, ink) => {
+    const text = light(ink) + .05;
+    const enough = strength => contrast(text, light(mix(bg, ink, .16 * strength)) + .05) >= 4.55;
+    if (enough(1)) return 1;
+    let low = 0, high = 1;
+    for (let i = 0; i < 6; i++) {
+      const middle = (low + high) / 2;
+      if (enough(middle)) low = middle;
+      else high = middle;
+    }
+    return low;
+  };
+  let palette, paletteFrame, painted;
+  const paint = (p, ms = 0) => {
+    if (painted === p) return;
+    painted = p;
+    cancelAnimationFrame(paletteFrame);
     const root = document.documentElement.style;
-    root.setProperty('--bg', p.bg);
-    root.setProperty('--ink', p.ink);
+    const from = palette, to = [rgb(p.bg), rgb(p.ink)];
+    const start = performance.now();
+    const update = now => {
+      const fraction = ms && from ? Math.max(0, (now - start) / ms) : 1;
+      if (fraction >= 1) {
+        palette = to;
+        root.setProperty('--bg', p.bg);
+        root.setProperty('--ink', p.ink);
+        root.setProperty('--wash', wash(...to));
+        return;
+      }
+      const t = .5 - .5 * Math.cos(Math.PI * fraction);
+      const bg = mix(from[0], to[0], t);
+      const ink = readable(bg, mix(from[1], to[1], t));
+      palette = [bg, ink];
+      root.setProperty('--bg', 'rgb(' + bg.join(',') + ')');
+      root.setProperty('--ink', 'rgb(' + ink.join(',') + ')');
+      root.setProperty('--wash', wash(bg, ink));
+      paletteFrame = requestAnimationFrame(update);
+    };
+    update(start);
     document.querySelector('meta[name="theme-color"]').content = p.bg;
     const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="${p.bg}" d="M0 0h32v32H0z"/><path fill="${p.ink}" d="M8 0h24v24H8z"/></svg>`;
     document.querySelector('link[rel="icon"]').href = 'data:image/svg+xml,' + encodeURIComponent(icon);
@@ -97,39 +157,107 @@
     const $ = (id) => document.getElementById(id);
     const stage = $('photo'), save = $('save'), range = $('range'), grid = $('grid');
 
-    // Either image can appear first, even when the other request stalls.
-    const layers = new Map();
+    // A decoded frame covers the old one. Fading both would wash the
+    // photograph with the page colour, especially on dark-to-light cuts.
     const error = $('image-error'), loading = $('loading');
-    let request = 0, settle, timeout, waiting;
-
-    const show = (p, scrub = false, retry = false) => {
-      const token = ++request;
-      clearTimeout(settle);
-      clearTimeout(timeout);
-      clearTimeout(waiting);
-      error.hidden = loading.hidden = true;
-      const current = () => request === token && view === 'now' && photos[index] === p;
-      const layer = layers.get(p.id) || document.createElement('div');
-      if (!layer.parentNode) stage.append(layer);
-      layers.delete(p.id);
-      layers.set(p.id, layer);
-      let shown = false, failures = 0;
-      const reveal = () => {
-        if (!current() || shown) return;
-        shown = true;
-        clearTimeout(timeout);
-        clearTimeout(waiting);
-        loading.hidden = error.hidden = true;
-        for (const other of layers.values()) other.classList.toggle('on', other === layer);
-        for (const [id, old] of layers) {
-          if (layers.size <= 7) break;
-          layers.delete(id);
-          old.remove();
-        }
+    let request = 0, settle, timeout, waiting, warm, requested, displayed;
+    const clearRequests = () => {
+      ++request;
+      requested = null;
+      [settle, timeout, waiting, warm].forEach(clearTimeout);
+      loading.hidden = error.hidden = true;
+    };
+    const isLarge = (img, p) => img?.naturalWidth && img.getAttribute('src').startsWith(large(p));
+    const reveal = (p, img, scrub) => {
+      const previous = stage.querySelector('.on');
+      if (previous && displayed === p) {
+        if (previous.firstChild.src !== img.src) previous.replaceChildren(img);
         scheduleNext();
+        return;
+      }
+      // Keep a loaded neighbour at the same resolution if the viewer
+      // immediately reverses direction, even during the dissolve.
+      if (previous && !document.hidden && !navigator.connection?.saveData &&
+          keepAdjacent().includes(displayed) && isLarge(previous.firstChild, displayed)) {
+        const copy = previous.firstChild.cloneNode(false);
+        ready.set(displayed, { img: copy, decoded: true });
+      }
+      const layer = document.createElement('div');
+      layer.className = 'on';
+      layer.append(img);
+      previous?.classList.remove('on');
+      stage.append(layer);
+      displayed = p;
+
+      const retire = () => {
+        if (!layer.isConnected) return;
+        while (layer.previousElementSibling) layer.previousElementSibling.remove();
       };
+      // Bound overlapping transitions during very fast scrubs.
+      while (stage.childElementCount > 4) stage.firstElementChild.nextElementSibling.remove();
+      if (layer.animate) {
+        const duration = !previous ? 320 : scrub ? 145 : playing ? 760 : 540;
+        const animation = layer.animate(
+          [{ opacity: previous ? 0 : .68 }, { opacity: 1 }],
+          { duration, easing: scrub ? 'ease-out' : 'cubic-bezier(.36,0,.18,1)' }
+        );
+        animation.onfinish = retire;
+      } else retire();
+      scheduleNext();
+    };
+
+    // Decode only the two adjacent photos while the current print is resting.
+    // An immediate step can then start its fade on the very next frame.
+    const ready = new Map();
+    const keepAdjacent = () => {
+      const adjacent = [1, -1].map(d => photos[(index + d + photos.length) % photos.length]);
+      for (const p of ready.keys()) if (!adjacent.includes(p)) ready.delete(p);
+      return adjacent;
+    };
+    const warmNeighbours = () => {
+      if (navigator.connection?.saveData || document.hidden || view !== 'now') return;
+      for (const p of keepAdjacent()) {
+        if (ready.has(p)) continue;
+        const img = new Image();
+        img.alt = '';
+        img.fetchPriority = 'low';
+        img.decoding = 'async';
+        img.src = large(p);
+        if (!img.decode) continue;
+        const entry = { img, decoded: false };
+        ready.set(p, entry);
+        img.decode().then(() => { entry.decoded = !!img.naturalWidth; }, () => {
+          if (ready.get(p) === entry) ready.delete(p);
+        });
+      }
+    };
+    const show = (p, scrub = false, retry = false) => {
+      if (requested === p && !retry && error.hidden) {
+        if (displayed === p) scheduleNext();
+        return;
+      }
+      clearRequests();
+      requested = p;
+      // Going back to a photo we still have must never swap a sharp
+      // image for a thumbnail while the browser repeats the request.
+      if (!retry && displayed === p && isLarge(stage.querySelector('.on img'), p)) {
+        scheduleNext();
+        warm = setTimeout(warmNeighbours, 240);
+        return;
+      }
+      const cached = ready.get(p);
+      ready.delete(p);
+      if (!retry && cached?.decoded && cached.img.complete && cached.img.naturalWidth) {
+        reveal(p, cached.img, scrub);
+        warm = setTimeout(warmNeighbours, 240);
+        return;
+      }
+      const token = request;
+      const current = () => token === request && view === 'now' && photos[index] === p;
+      let shown = false, fullSize = false, failures = 0;
       const unavailable = () => {
         if (!current() || shown) return;
+        clearTimeout(timeout);
         clearTimeout(waiting);
         loading.hidden = true;
         error.hidden = false;
@@ -140,40 +268,58 @@
         const img = new Image();
         img.alt = '';
         img.decoding = 'async';
-        img.onload = () => {
-          if (!current() || layer.dataset.large) return;
-          if (full) layer.dataset.large = 'true';
-          layer.replaceChildren(img);
-          reveal();
-          if (full && !navigator.connection?.saveData) {
-            for (const d of [-1, 1]) new Image().src = large(photos[(index + d + photos.length) % photos.length]);
+        img.onload = async () => {
+          if (!current() || fullSize) return;
+          try { await img.decode(); } catch { /* A loaded image can still be painted. */ }
+          if (!current() || fullSize || !img.naturalWidth) return;
+          fullSize = full;
+          clearTimeout(timeout);
+          clearTimeout(waiting);
+          loading.hidden = error.hidden = true;
+          if (shown) {
+            stage.lastElementChild.replaceChildren(img);
+          } else {
+            shown = true;
+            reveal(p, img, scrub);
           }
+          if (full) warm = setTimeout(warmNeighbours, 240);
         };
         img.onerror = () => { if (++failures === 2) unavailable(); };
         img.src = (full ? large(p) : small(p)) + (retry ? '?retry=' + Date.now() : '');
       };
-      if (layer.firstChild) reveal();
-      else {
-        waiting = setTimeout(() => { if (current() && !shown) loading.hidden = false; }, 350);
-        timeout = setTimeout(unavailable, 9000);
-        fetchImage(false);
+      // Start from the exact, already decoded tile. It can remain on screen
+      // through a slow download or a failure of the larger copy.
+      const thumb = dayFocus?.dataset.id === p.id ? dayFocus.lastElementChild : null;
+      if (!retry && thumb?.naturalWidth) {
+        tiles.delete(p.id);
+        thumb.alt = '';
+        thumb.loading = 'eager';
+        thumb.style.removeProperty('background-color');
+        shown = true;
+        reveal(p, thumb, true);
+        fetchImage(true);
+        return;
       }
-      if (!layer.dataset.large) {
-        if (scrub) settle = setTimeout(() => fetchImage(true), 120);
-        else fetchImage(true);
-      }
+      waiting = setTimeout(() => { if (current() && !shown) loading.hidden = false; }, 500);
+      timeout = setTimeout(unavailable, 9000);
+      fetchImage(false);
+      if (scrub) settle = setTimeout(() => fetchImage(true), 115);
+      else fetchImage(true);
     };
     $('retry').addEventListener('click', () => show(photos[index], false, true));
 
     // Start the interval only once the selected photo is visible.
     const play = $('play'), duration = 5000;
-    let playing = false, timer, progress;
+    let playing = false, timer, progress, deadline, remaining = duration;
     const clearPlayback = () => {
       clearTimeout(timer);
       timer = null;
       progress?.cancel();
+      progress = null;
+      remaining = duration;
     };
     const stop = () => {
+      if (!playing) return;
       playing = false;
       clearPlayback();
       play.classList.remove('playing');
@@ -182,10 +328,12 @@
     };
     const scheduleNext = () => {
       if (!playing || timer != null || document.hidden || view !== 'now') return;
-      progress = play.querySelector('.progress').animate?.(
-        [{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration, easing: 'linear' }
+      if (progress) progress.play();
+      else progress = play.querySelector('.progress').animate?.(
+        [{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration, easing: 'linear', fill: 'forwards' }
       );
-      timer = setTimeout(() => step(1), duration);
+      deadline = performance.now() + remaining;
+      timer = setTimeout(() => step(1), remaining);
     };
     play.addEventListener('click', () => {
       if (playing) return stop();
@@ -196,8 +344,15 @@
       step(1);
     });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) clearPlayback();
-      else if (playing && stage.querySelector('.on')) scheduleNext();
+      if (document.hidden) ready.clear();
+      if (document.hidden && timer != null) {
+        remaining = Math.max(0, deadline - performance.now());
+        clearTimeout(timer);
+        timer = null;
+        progress?.pause();
+      } else if (!document.hidden && displayed === photos[index]) {
+        scheduleNext();
+      }
     });
 
     const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -210,7 +365,20 @@
       marks.append(dot);
       return [id, dot];
     }));
-    let marked, previousTime, sequence;
+    // Stack closely timed exposures vertically, keeping the true x positions.
+    let marked, previousTime, sequence, measuredScale;
+    const spaceDots = width => {
+      const rows = [];
+      for (const p of photos) {
+        const x = width * p.start / 86400;
+        let row = 0;
+        while (row < rows.length && x - rows[row] < 4.5) row++;
+        rows[row] = x;
+        dots.get(p.id).style.setProperty('--row', -4 * row + 'px');
+      }
+      measuredScale = width;
+    };
+    let measuredLabel, labelWidth;
     const drawTime = (glide = false) => {
       const seconds = held ?? clock(), at = position(seconds), time = $('time');
       if (sequence !== photos) {
@@ -221,7 +389,9 @@
           dot.style.removeProperty('--lift');
         });
         sequence = photos;
+        measuredScale = 0;
       }
+      if (!measuredScale) spaceDots(scale.clientWidth);
       const active = dots.get(photos[index].id);
       if (marked !== active) {
         marked?.classList.remove('current');
@@ -232,56 +402,138 @@
       scale.classList.toggle('glide', glide && Math.abs(seconds - previousTime) < 43200);
       previousTime = seconds;
       $('hand').style.left = at;
-      set(time, say(seconds));
-      const width = time.offsetWidth;
+      const label = say(seconds);
+      if (measuredLabel !== label) {
+        set(time, label);
+        measuredLabel = label;
+        labelWidth = time.offsetWidth;
+      }
+      const width = labelWidth;
       time.style.left = 'clamp(0px, calc(' + at + ' - ' + width / 2 + 'px), calc(100% - ' + width + 'px))';
       range.value = seconds;
-      range.setAttribute('aria-valuetext', say(seconds) + ', ' + photos[index].title);
+      range.setAttribute('aria-valuetext', label + ', ' + photos[index].title);
     };
 
-    // A small lift under the pointer makes the photo positions easier to find.
-    const hover = matchMedia('(hover: hover)');
-    const lift = (x) => {
-      const width = scale.clientWidth;
+    // Hover and click share the same snap point, including at either midnight.
+    const timeAt = (x, width, snap) => {
+      let seconds = Math.max(0, Math.min(86399, Math.round(x / width * 86400)));
+      if (snap) {
+        let nearest = 6;
+        for (const p of photos) {
+          const distance = Math.abs(x - width * p.start / 86400);
+          if (distance < nearest) { nearest = distance; seconds = p.start; }
+        }
+      }
+      return seconds;
+    };
+
+    const hover = matchMedia('(hover: hover) and (pointer: fine)');
+    const peek = $('peek'), print = peek.firstElementChild;
+    const controls = document.querySelector('.controls');
+    let peekTimer, peekFrame, peekX, peeking, peekPhoto;
+    const hidePeek = () => {
+      clearTimeout(peekTimer);
+      cancelAnimationFrame(peekFrame);
+      peekFrame = peekTimer = 0;
+      if (peekX == null) return;
+      peekX = peeking = null;
+      peek.classList.remove('active');
+      controls.classList.remove('near-start', 'near-end');
+      for (const p of photos) dots.get(p.id).style.removeProperty('--lift');
+    };
+    const drawPeek = () => {
+      peekFrame = 0;
+      const { left, width } = scale.getBoundingClientRect();
+      const back = $('back').hidden ? $('later') : $('back');
+      const start = back.getBoundingClientRect().right - left + 68;
+      const end = controls.lastElementChild.getBoundingClientRect().left - left - 68;
+      const x = Math.max(0, Math.min(width, peekX - left));
       for (const p of photos) {
         const distance = Math.abs(p.start / 86400 * width - x);
         const dot = dots.get(p.id);
         if (distance < 32) dot.style.setProperty('--lift', (-5 * (1 - distance / 32)) + 'px');
         else dot.style.removeProperty('--lift');
       }
+      if (!peeking) return;
+      const seconds = timeAt(x, width, true);
+      const p = photos[photoAt(seconds)];
+      peek.style.setProperty('--at', position(seconds));
+      set(print.lastElementChild, say(seconds));
+      controls.classList.toggle('near-start', x < start);
+      controls.classList.toggle('near-end', x > end);
+      peek.classList.toggle('near-hand', Math.abs(seconds - previousTime) / 86400 * width < 112);
+      if (peekPhoto !== p) {
+        peekPhoto = p;
+        const img = print.firstElementChild;
+        img.onload = () => { if (peeking) peek.classList.add('active'); };
+        peek.classList.toggle('portrait', p.kind === 'phone');
+        thumbnail(img, p);
+      }
+      const img = print.firstElementChild;
+      peek.classList.toggle('active', img.complete && img.naturalWidth > 0);
     };
     range.addEventListener('pointermove', (e) => {
-      if (hover.matches) lift(e.clientX - scale.getBoundingClientRect().left);
+      if (!hover.matches || e.pointerType !== 'mouse' || e.buttons || drag) return;
+      peekX = e.clientX;
+      if (!peekFrame) peekFrame = requestAnimationFrame(drawPeek);
+      if (!peeking && !peekTimer) {
+        peekTimer = setTimeout(() => { peeking = true; drawPeek(); }, 150);
+      }
     });
-    range.addEventListener('pointerleave', () => lift(Infinity));
-    const realign = () => { if (view === 'now') drawTime(); };
+    range.addEventListener('pointerleave', hidePeek);
+    document.addEventListener('focusin', hidePeek);
+    document.addEventListener('keydown', hidePeek);
+    window.addEventListener('blur', hidePeek);
+    window.addEventListener('scroll', hidePeek, { passive: true });
+    const realign = () => {
+      measuredLabel = measuredScale = null;
+      hidePeek();
+      if (view === 'now') drawTime();
+    };
     window.addEventListener('resize', realign);
     document.fonts?.ready.then(realign);
 
     // Share the displayed photograph, even when this tab is following the clock.
     const copy = $('copy');
     let feedback;
+    const resetCopy = () => {
+      clearTimeout(feedback);
+      copy.classList.remove('done');
+      set(copy, 'copy link');
+    };
     copy.addEventListener('click', async () => {
+      const current = photos[index];
       const url = new URL(document.querySelector('link[rel=canonical]').href);
       url.hash = address(stamp(held ?? clock()), format);
       try {
         await navigator.clipboard.writeText(url.href);
+        if (photos[index] !== current) return;
         set(copy, 'copied');
+        copy.classList.add('done');
         clearTimeout(feedback);
-        feedback = setTimeout(() => set(copy, 'copy link'), 1800);
+        feedback = setTimeout(resetCopy, 1800);
       } catch {
         window.prompt('copy the link to this photograph', url.href);
       }
     });
 
+    const caption = document.querySelector('.caption [aria-live]');
+    const details = document.querySelector('.details');
+    let captionPhoto;
     const drawNow = (glide) => {
       const p = photos[index];
-      set(copy, 'copy link');
+      resetCopy();
+      if (captionPhoto !== p && glide) {
+        for (const text of [caption, details]) {
+          text.animate?.([{ transform: 'translateY(4px)' }, { transform: 'none' }],
+            { duration: text === caption ? 310 : 390, easing: 'cubic-bezier(.22,.78,.22,1)' });
+        }
+      }
+      captionPhoto = p;
       set($('title'), p.title);
       set($('place'), p.place);
       set($('kind'), (p.approximate ? 'taken around ' : 'taken at ') + say(p.start));
       set($('size'), `${p.w} × ${p.h}, ${p.mb.toFixed(1)} mb`);
-      stage.dataset.kind = p.kind;
       stage.setAttribute('aria-label', p.alt);
       save.href = `${DOWNLOADS}${p.id}.jpg`;
       $('original').href = save.href;
@@ -293,26 +545,47 @@
       show(p, !glide && held !== null);
     };
 
+    const tiles = new Map();
+    let lastNow;
     const markNow = () => {
       const now = photoAt(clock());
-      photos.forEach((p, i) => set(grid.children[i].firstChild, say(p.start) + (i === now ? ', now' : '')));
+      lastNow = now;
+      photos.forEach((p, i) => {
+        const tile = tiles.get(p.id);
+        set(tile.firstElementChild.firstElementChild, say(p.start) + (i === now ? ', now' : ''));
+        const selected = held === null ? i === now : i === index;
+        if (selected) tile.setAttribute('aria-current', 'true');
+        else tile.removeAttribute('aria-current');
+      });
+    };
+    const makeTile = p => {
+      const tile = document.createElement('a');
+      tile.className = 'tile';
+      tile.dataset.id = p.id;
+      tile.dataset.kind = p.kind;
+      tile.style.setProperty('--bg', p.bg);
+      tile.style.setProperty('--ink', p.ink);
+      tile.innerHTML = '<span class="tile-label"><span></span><span></span></span>';
+      set(tile.firstChild.lastChild, p.title);
+      const label = p.title + ', ' + p.place + (p.approximate ? ' · taken around ' : ' · taken at ') + say(p.start);
+      tile.setAttribute('aria-label', label);
+      const img = new Image();
+      img.alt = p.title;
+      img.width = p.w;
+      img.height = p.h;
+      img.loading = 'lazy';
+      thumbnail(img, p);
+      tile.append(img);
+      tiles.set(p.id, tile);
+      return tile;
     };
     const drawDay = () => {
       grid.dataset.show = format;
       grid.replaceChildren(...photos.map((p, i) => {
-        const tile = document.createElement('a'), time = document.createElement('span'), img = new Image();
-        tile.className = 'tile';
+        const tile = tiles.get(p.id) || makeTile(p);
         tile.href = address(p.id, p.kind);
-        tile.title = p.title + ', ' + p.place + (p.approximate ? ' · taken around ' : ' · taken at ') + say(p.start);
-        tile.dataset.kind = p.kind;
-        tile.style.setProperty('--bg', p.bg);
-        tile.style.setProperty('--ink', p.ink);
-        img.loading = i < 8 ? 'eager' : 'lazy';
-        img.alt = p.title;
-        img.width = p.w;
-        img.height = p.h;
-        thumbnail(img, p);
-        tile.append(time, img);
+        if (i < 8) tile.lastElementChild.loading = 'eager';
+        tile.style.setProperty('--order', Math.min(9, i));
         return tile;
       }));
       markNow();
@@ -370,34 +643,48 @@
         }
       }
     };
-    let lastTheme;
+    // On an adjacent switch the same print travels out of the fan.
+    const cards = Array.from(stack.children);
+    let lastTheme, titleMotion;
     const drawStack = () => {
       const seconds = held ?? clock();
       const changed = world !== lastTheme;
       if (changed) {
-        const sign = world === worlds[(worlds.indexOf(lastTheme) + worlds.length - 1) % worlds.length] ? -1 : 1;
+        const backward = lastTheme === neighbour(1);
+        if (lastTheme) {
+          if (backward) cards.push(cards.shift());
+          else cards.unshift(cards.pop());
+          titleMotion?.cancel();
+          titleMotion = title.animate?.([
+            { transform: 'translateY(' + (backward ? -7 : 7) + 'px)', opacity: .35 },
+            { transform: 'none', opacity: 1 }
+          ], {duration: 310, easing: 'cubic-bezier(.22,.74,.18,1)'});
+        }
         set(title, world.name);
         trigger.setAttribute('aria-label', 'timelines, ' + world.name);
         filters.dataset.theme = world.id;
-        if (lastTheme) {
-          title.animate?.([{ transform: 'translateY(' + sign * 9 + 'px)', opacity: .1 }, { transform: 'none', opacity: 1 }], {duration: 320, easing: 'ease-out'});
-          stack.animate?.([{ transform: 'translateY(' + sign * 7 + 'px) rotate(' + sign * 9 + 'deg)' }, { transform: 'none' }], {duration: 440, easing: 'cubic-bezier(.2,.85,.25,1.3)'});
-        }
         lastTheme = world;
       }
-      [-1, 1, 0].forEach((delta, i) => thumbnail(stack.children[i], preview(neighbour(delta), seconds)));
+      [-1, 1, 0].forEach((delta, i) => {
+        if (changed) cards[i].dataset.side = delta;
+        thumbnail(cards[i], preview(neighbour(delta), seconds));
+      });
       if (!menu.hidden) renderMenu(seconds);
     };
     const positionMenu = () => {
       if (menu.hidden) return;
       const box = trigger.getBoundingClientRect();
+      if (box.bottom < 0 || box.top > innerHeight) return closeMenu();
       const left = Math.max(10, Math.min(box.left, innerWidth - menu.offsetWidth - 10));
-      const top = Math.max(10, Math.min(box.bottom + 10, innerHeight - menu.offsetHeight - 10));
+      const above = box.bottom + menu.offsetHeight + 20 > innerHeight && box.top > menu.offsetHeight + 20;
+      const top = above ? box.top - menu.offsetHeight - 10 :
+        Math.max(10, Math.min(box.bottom + 10, innerHeight - menu.offsetHeight - 10));
       menu.style.left = left + 'px';
       menu.style.top = top + 'px';
-      menu.style.transformOrigin = (box.left + box.width / 2 - left) + 'px 0';
+      menu.style.transformOrigin = (box.left + box.width / 2 - left) + (above ? 'px 100%' : 'px 0');
     };
     const closeMenu = (focus = false) => {
+      menu.inert = true;
       menu.hidden = true;
       trigger.setAttribute('aria-expanded', 'false');
       if (focus) trigger.focus({ preventScroll: true });
@@ -406,9 +693,12 @@
       if (!menu.hidden) return closeMenu();
       renderMenu(held ?? clock());
       menu.hidden = false;
+      menu.inert = false;
       trigger.setAttribute('aria-expanded', 'true');
       positionMenu();
-      menu.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+      const active = menu.querySelector('[aria-pressed=true]');
+      menu.scrollTop = Math.max(0, active.offsetTop + (active.offsetHeight - menu.clientHeight) / 2);
+      active.focus({ preventScroll: true });
     });
     document.addEventListener('pointerdown', e => {
       if (!menu.hidden && !menu.contains(e.target) && !trigger.contains(e.target)) closeMenu();
@@ -427,11 +717,24 @@
     $('next-theme').addEventListener('click', () => switchTo(neighbour(1)));
 
     const orientation = filters.querySelector('[role="group"]');
+    // Clip a second ink colour to the sliding pill. As the edge crosses
+    // a glyph, each side stays legible against its own background.
+    const buttons = Array.from(orientation.children);
+    for (const button of buttons) {
+      const inside = document.createElement('span');
+      inside.className = 'inverse';
+      inside.setAttribute('aria-hidden', 'true');
+      inside.append(...Array.from(button.childNodes, node => node.cloneNode(true)));
+      button.append(inside);
+    }
     const alignIndicators = () => {
       const active = orientation.querySelector('[aria-pressed="true"]');
       if (!active) return;
-      const rect = active.getBoundingClientRect();
-      orientation.style.setProperty('--x', (rect.left - orientation.getBoundingClientRect().left) + 'px');
+      const left = orientation.getBoundingClientRect().left;
+      const rects = buttons.map(button => button.getBoundingClientRect());
+      const rect = rects[buttons.indexOf(active)];
+      buttons.forEach((button, i) => button.style.setProperty('--offset', rects[i].left - left + 'px'));
+      orientation.style.setProperty('--x', rect.left - left + 'px');
       orientation.style.setProperty('--w', rect.width + 'px');
     };
     if (window.ResizeObserver) {
@@ -446,10 +749,13 @@
       if (state !== filterState) {
         filterState = state;
         const anchor = day ? $('bar').querySelector('h1') : $('intro');
-        if (anchor.nextElementSibling !== filters) anchor.after(filters);
-        for (const b of orientation.children) {
+        if (anchor.nextElementSibling !== filters) {
+          orientation.classList.remove('sliding');
+          anchor.after(filters);
+        }
+        for (const b of buttons) {
           b.setAttribute('aria-pressed', b.dataset.show === format);
-          set(b.querySelector('[data-count]'), String(world[b.dataset.show].length));
+          for (const count of b.querySelectorAll('[data-count]')) set(count, String(world[b.dataset.show].length));
         }
         alignIndicators();
       }
@@ -458,9 +764,17 @@
     set($('intro').querySelector('[data-count]'), String(photosById.size));
 
     const draw = (glide = true) => {
+      hidePeek();
+      finishFlight();
       const p = photos[index], day = view === 'day';
-      if (day) { ++request; clearTimeout(settle); }
-      paint(p);
+      if (day) {
+        clearRequests();
+        ready.clear();
+      } else {
+        // Size the hidden frame before measuring the gallery transition.
+        stage.dataset.kind = p.kind;
+      }
+      paint(p, glide ? 560 : 155);
       $('now').hidden = day;
       $('day').hidden = !day;
       document.title = day ? 'the whole day — hours by dennis mo' :
@@ -471,19 +785,106 @@
       if (day) drawDay(); else drawNow(glide);
     };
 
-    // Links change the address, and the page follows it, so Back and shared links work.
-    let dayTop = 0;
+    // Fit the photograph itself between views, ignoring its letterbox margins.
+    const bounds = (element, p) => {
+      const rect = element.getBoundingClientRect();
+      const scale = Math.min(rect.width / p.w, rect.height / p.h);
+      const w = p.w * scale, h = p.h * scale;
+      const x = rect.x + (rect.width - w) / 2, y = rect.y + (rect.height - h) / 2;
+      if (!w || !h || y + h * .6 < 0 || y + h * .4 > innerHeight) return;
+      return { x, y, w, h };
+    };
+    let flight;
+    const finishFlight = () => {
+      if (!flight) return;
+      flight.target.classList.remove('receiving');
+      flight.image.remove();
+      flight = null;
+    };
+    const movePhoto = (source, target, p) => {
+      if (!source || !target || !target.animate) return;
+      target.classList.add('receiving');
+      if (target.matches('.tile img')) target.getAnimations?.().forEach(anim => {
+        if (anim.animationName === 'develop') anim.finish();
+      });
+      const dest = bounds(target, p);
+      if (!dest) return target.classList.remove('receiving');
+      const { rect, image } = source;
+      const dx = rect.x - dest.x, dy = rect.y - dest.y;
+      const start = 'translate(' + dx + 'px,' + dy + 'px) scale(' + rect.w / dest.w + ')';
+      image.className = 'travel';
+      image.loading = 'eager';
+      image.alt = '';
+      image.setAttribute('aria-hidden', 'true');
+      Object.assign(image.style, {
+        left: dest.x + 'px', top: dest.y + 'px', width: dest.w + 'px', height: dest.h + 'px'
+      });
+      (viewer.open ? viewer : document.body).append(image);
+      flight = { target, image, top: scrollY };
+      const motion = image.animate([{ transform: start }, { transform: 'none' }],
+        { duration: 465, easing: 'cubic-bezier(.28,.7,.17,1)' });
+      motion.onfinish = () => { if (flight?.image === image) finishFlight(); };
+    };
+    const snapshot = (img, p) => {
+      if (!img?.naturalWidth || !p) return;
+      const rect = bounds(img, p);
+      if (rect) return { rect, image: img.cloneNode(false), id: p.id };
+    };
+    addEventListener('resize', finishFlight);
+
+    addEventListener('scroll', () => {
+      if (flight && Math.abs(scrollY - flight.top) > 1) finishFlight();
+    }, { passive: true });
+
+    // Each visit to the gallery owns its position. Back may cross several
+    // visits to the very same URL with different tiles selected.
+    let dayFocus, savePosition;
     try { history.scrollRestoration = 'manual'; } catch { /* Some embedded browsers own scrolling. */ }
-    addEventListener('scroll', () => { if (view === 'day') dayTop = scrollY; }, { passive: true });
+    const rememberDay = () => {
+      clearTimeout(savePosition);
+      if (view !== 'day') return;
+      const link = document.activeElement.closest('.tile');
+      try {
+        history.replaceState({ dayTop: scrollY, tile: dayFocus?.dataset.id || link?.dataset.id }, '');
+      } catch { /* Local previews can disable history changes. */ }
+    };
+    addEventListener('scroll', () => {
+      if (view !== 'day') return;
+      clearTimeout(savePosition);
+      savePosition = setTimeout(rememberDay, 160);
+    }, { passive: true });
+    $('day').addEventListener('click', e => {
+      if (!e.target.closest('a') || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      dayFocus = e.target.closest('.tile');
+      rememberDay();
+    });
+    // Links update the address. Follow them on navigation, including Back.
     const follow = () => {
+      if (viewer.open) viewPhoto(false, false);
       closeMenu();
       stop();
+      finishFlight();
       const from = view;
+      const source = from === 'day' ?
+        snapshot(dayFocus?.lastElementChild, photosById.get(dayFocus?.dataset.id)) :
+        snapshot(stage.querySelector('.on img'), displayed);
       read();
+      const p = photos[index];
       draw();
       if (view === from) return;
-      scrollTo(0, view === 'day' ? dayTop : 0);
-      $(view).querySelector('h1').focus({ preventScroll: true });
+      const day = view === 'day';
+      dayFocus = null;
+      const state = day && history.state;
+      const tileToFocus = state && tiles.get(state.tile);
+      scrollTo(0, state?.dayTop || 0);
+      const focus = tileToFocus?.isConnected ? tileToFocus : $(view).querySelector('h1');
+      focus.focus({ preventScroll: true });
+      if (day && source) {
+        const tile = tiles.get(source.id);
+        if (tile?.isConnected) movePhoto(source, tile.lastElementChild, photosById.get(source.id));
+      } else if (!day && held !== null && source?.id === p.id) {
+        movePhoto(source, stage, p);
+      }
     };
     addEventListener('hashchange', follow);
 
@@ -501,57 +902,89 @@
 
     const seek = (seconds, glide) => {
       stop();
+      const next = photoAt(seconds);
+      const same = held !== null && next === index;
       held = seconds;
-      index = photoAt(held);
-      draw(glide);
+      index = next;
+      if (same) {
+        drawTime(glide);
+        drawStack();
+        document.querySelector('.controls a.end').href = address('day', format);
+      } else draw(glide);
     };
 
     // Map the pointer to the drawn scale. Native slider thumbs have different
     // widths across browsers and can land just before a photo's exact second.
-    let drag;
-    const seekAt = (clientX, snap) => {
-      const { left, width } = scale.getBoundingClientRect();
-      const x = Math.max(0, Math.min(width, clientX - left));
-      let seconds = Math.min(86399, Math.round(x / width * 86400));
-      if (snap) {
-        let nearest = 6;
-        for (const p of photos) {
-          const distance = Math.abs(x - width * p.start / 86400);
-          if (distance < nearest) { nearest = distance; seconds = p.start; }
-        }
-      }
-      seek(seconds, snap);
+    let drag, seekFrame, lastTap;
+    const seekDrag = () => {
+      seekFrame = 0;
+      seek(timeAt(drag.x - drag.left, drag.width, false), false);
     };
     range.addEventListener('pointerdown', (e) => {
       if (!e.isPrimary || e.button !== 0) return;
       e.preventDefault();
+      hidePeek();
       range.focus({ preventScroll: true });
       range.setPointerCapture(e.pointerId);
-      drag = { id: e.pointerId, x: e.clientX, moved: false };
-      seekAt(e.clientX, true);
+      const { left, width } = scale.getBoundingClientRect();
+      const touch = e.pointerType === 'touch';
+      drag = { id: e.pointerId, first: e.clientX, y: e.clientY, x: e.clientX, left, width, moved: false, touch };
+      // On a phone, a contact here may just be the start of a page scroll.
+      if (!touch) seek(timeAt(e.clientX - left, width, true), true);
     });
     range.addEventListener('pointermove', (e) => {
       if (drag?.id !== e.pointerId) return;
-      if (Math.abs(e.clientX - drag.x) > 3) drag.moved = true;
-      if (drag.moved) seekAt(e.clientX, false);
+      drag.x = e.clientX;
+      const dx = Math.abs(drag.x - drag.first);
+      if (dx > 3 && (!drag.touch || dx > Math.abs(e.clientY - drag.y))) drag.moved = true;
+      if (drag.moved && !seekFrame) seekFrame = requestAnimationFrame(seekDrag);
+    });
+    range.addEventListener('pointerup', (e) => {
+      if (drag?.id !== e.pointerId || !drag.touch || drag.moved || Math.abs(e.clientY - drag.y) > 8) return;
+      const { first, left, width } = drag;
+      const point = timeAt(first - left, width, true);
+      let seconds = point;
+      // Several exposures can occupy one screen pixel. Tap the same spot
+      // again to advance through its stack without moving their timestamps.
+      if (lastTap?.list === photos && lastTap.point === point && lastTap.at === held) {
+        const nearby = photos.filter(p => Math.abs(p.start - point) * width / 86400 < 4.5);
+        const i = nearby.indexOf(photos[index]);
+        if (i >= 0 && held === photos[index].start) seconds = nearby[(i + 1) % nearby.length].start;
+      }
+      lastTap = { list: photos, point, at: seconds };
+      seek(seconds, true);
+      drag.tapped = true;
     });
     range.addEventListener('lostpointercapture', (e) => {
       if (drag?.id !== e.pointerId) return;
+      if (seekFrame) {
+        cancelAnimationFrame(seekFrame);
+        seekDrag();
+      }
+      if (!drag.touch || drag.moved || drag.tapped) keep();
       drag = null;
-      keep();
     });
     range.addEventListener('input', () => {
-      // Touch browsers also generate a native input after pointerdown.
-      if (drag) range.value = held;
+      // Touch browsers also generate native input while the pointer is held.
+      if (drag) range.value = held ?? clock();
       else seek(Number(range.value), false);
     });
-    range.addEventListener('change', keep);
+    range.addEventListener('change', () => { if (!drag) keep(); });
 
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (e.key === 'Escape' && viewer.open) {
+        e.preventDefault();
+        return viewPhoto(false);
+      }
       if (e.key === 'Escape' && !menu.hidden) {
         e.preventDefault();
         return closeMenu(true);
+      }
+      if (!menu.hidden && ['Home', 'End'].includes(e.key)) {
+        e.preventDefault();
+        (e.key === 'Home' ? choices.firstElementChild : choices.lastElementChild).focus();
+        return;
       }
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();
@@ -578,28 +1011,88 @@
       }
     });
 
-    let from = null;
-    stage.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') from = [e.clientX, e.clientY]; });
-    stage.addEventListener('pointercancel', () => { from = null; });
-    stage.addEventListener('pointerup', (e) => {
-      if (!from) return;
-      const x = e.clientX - from[0], y = e.clientY - from[1];
-      from = null;
-      if (Math.abs(x) > 40 && Math.abs(x) > Math.abs(y) * 1.5) manualStep(x < 0 ? 1 : -1);
+    const viewer = $('viewer'), enlarge = $('enlarge');
+    const frame = stage.parentElement, slot = frame.parentElement;
+    const viewPhoto = (open, animate = true, pointer = false) => {
+      if (open === viewer.open || (open && (!displayed || !error.hidden))) return;
+      finishFlight();
+      hidePeek();
+      const source = animate && snapshot(stage.querySelector('.on img'), displayed);
+      if (open) {
+        slot.style.height = slot.offsetHeight + 'px';
+        viewer.append(frame);
+        enlarge.removeAttribute('aria-haspopup');
+        enlarge.setAttribute('aria-label', 'close photograph');
+        viewer.showModal();
+        if (pointer) stage.focus({ preventScroll: true });
+      } else {
+        viewer.close();
+        slot.append(frame);
+        slot.style.removeProperty('height');
+        enlarge.setAttribute('aria-label', 'view photograph larger');
+        enlarge.setAttribute('aria-haspopup', 'dialog');
+        if (animate && !pointer) requestAnimationFrame(() => {
+          if (!viewer.open && view === 'now') enlarge.focus({ preventScroll: true });
+        });
+      }
+      if (source) movePhoto(source, stage, displayed);
+    };
+    if (viewer.showModal) {
+      enlarge.addEventListener('click', e => viewPhoto(!viewer.open, true, e.detail > 0));
+      viewer.addEventListener('cancel', e => { e.preventDefault(); viewPhoto(false); });
+      stage.addEventListener('click', () => { if (!swiped) viewPhoto(!viewer.open, true, true); });
+    } else enlarge.hidden = true;
+
+    // A short, resisted movement previews a horizontal swipe. Vertical
+    // touches and two-finger zoom still belong to the browser.
+    let swipe, swiped = false;
+    const release = () => {
+      stage.classList.remove('swiping');
+      stage.style.removeProperty('--pull');
+      swipe = null;
+    };
+    stage.addEventListener('pointerdown', e => {
+      swiped = !e.isPrimary;
+      if (swiped) return release();
+      if (e.pointerType !== 'mouse') swipe = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    });
+    stage.addEventListener('pointermove', e => {
+      if (swipe?.id !== e.pointerId) return;
+      const dx = e.clientX - swipe.x;
+      if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(e.clientY - swipe.y)) return;
+      swiped = true;
+      stage.style.setProperty('--pull', 32 * Math.tanh(dx / 155) + 'px');
+      stage.classList.add('swiping');
+    });
+    stage.addEventListener('pointercancel', release);
+    stage.addEventListener('pointerup', e => {
+      if (swipe?.id !== e.pointerId) return;
+      const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+      release();
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        swiped = true;
+        manualStep(dx < 0 ? 1 : -1);
+      }
     });
 
     const changeSequence = kind => {
       select(kind);
       index = photoAt(held ?? clock());
       keep();
-      if (view === 'day') { dayTop = 0; scrollTo(0, 0); }
+      if (view === 'day') { dayFocus = null; scrollTo(0, 0); }
       draw();
     };
     orientation.addEventListener('click', e => {
       const button = e.target.closest('[data-show]');
       if (!button || button.dataset.show === format) return;
       if (button.dataset.show !== 'all') preferred = button.dataset.show;
+      orientation.classList.add('sliding');
       changeSequence(button.dataset.show);
+    });
+    orientation.addEventListener('transitionend', e => {
+      if (e.propertyName === 'clip-path' && e.target.closest('[aria-pressed="true"]')) {
+        orientation.classList.remove('sliding');
+      }
     });
     const adapt = () => {
       if (preferred === null && format !== 'all') changeSequence(automatic());
@@ -609,10 +1102,15 @@
 
     // Follow the clock while the page stays open.
     const tick = () => {
+      if (document.hidden) return;
       if (held === null) drawStack();
       if (view === 'day') {
         const now = photoAt(clock());
-        if (index !== now) { index = now; markNow(); }
+        if (held === null && index !== now) {
+          index = now;
+          paint(photos[index], 560);
+          markNow();
+        } else if (held !== null && now !== lastNow) markNow();
         return;
       }
       if (held !== null) return;
