@@ -2,13 +2,15 @@
 
 [Open Hours](https://dennismo.github.io/hours/) · [See the whole day](https://dennismo.github.io/hours/#day)
 
-Wallpapers by Dennis Mo, arranged by local capture time. The clock follows the visitor’s day. Each photo appears at the time it was taken in its original location and stays until the next one starts. After the last photo, the sequence wraps to the following morning.
+Wallpapers by Dennis Mo, arranged across a day. The clock follows the visitor’s local time. Most photographs appear at their local capture time. A few scenes with little indication of daylight fill quieter stretches of the timeline. The information beside each photo still shows when it was taken.
 
-Each dot above the timeline marks a photo in the current selection. The raised dot shows when the visible photo was taken. The line shows the time being viewed. The controls and timeline respect reduced motion preferences.
+Each dot above the timeline marks a photo in the current selection. The raised dot shows where the visible photo starts. The line shows the time being viewed.
+
+**Play** advances to the next photo, then moves on every five seconds and loops through the selected photos. **Pause** holds the current image. Moving manually or opening the gallery stops playback.
 
 Plain HTML, CSS and JavaScript. There is nothing to build or install.
 
-Use **Earlier** and **Later**, the arrow keys or a swipe to move between photographs. Drag the time scale to explore the day. **Copy link** shares the current photograph even when the viewer is following your clock.
+Use **Earlier** and **Later**, the arrow keys or a swipe to move between photographs. Tap a dot to select its photo or drag the time scale to explore the day. **Copy link** shares the current photograph even when the viewer is following your clock.
 
 ## Orientation and weather
 
@@ -32,7 +34,7 @@ GitHub Pages serves the root of the `main` branch. To move the site, update the 
 
 ## Change a time or a color
 
-Everything about the photos is in `photos.js`, one line each. Use `at` for the photographer’s local time in `HH:MM:SS` format. Seconds keep photos taken within the same minute in order. If the camera was set to a different time zone, use the original capture offset and the destination’s time zone on the capture date. Set `approximate: true` when the offset has to be inferred. Change `bg` and `ink` to change the page and text colors. Set `weather` to `sunny`, `cloudy` or `neutral`. Use a unique start time for each photo. The order of the lines doesn't matter.
+Everything about the photos is in `photos.js`, one line each. Use `at` for the photographer’s local time in `HH:MM:SS` format. Seconds keep photos taken within the same minute in order. If the camera was set to a different time zone, use the original capture offset and the destination’s time zone on the capture date. Set `approximate: true` when the offset has to be inferred. Change `bg` and `ink` to change the page and text colors. Set `weather` to `sunny`, `cloudy` or `neutral`. An optional `slot` in the same time format sets a different starting point on the timeline. Keep each start time unique. The order of the lines doesn't matter.
 
 ## Add a photo
 
@@ -58,6 +60,6 @@ The button then saves the file directly instead of opening it in a new tab.
 
 - `/` follows the visitor's clock
 - `/#floating-gate` holds one photo, for sharing
-- `/#day` opens the gallery with an option to see both orientations
+- `/day/` or `/#day` opens the gallery with an option to see both orientations
 
 The typeface is Ysabeau, under the SIL Open Font License (`fonts/OFL.txt`).
