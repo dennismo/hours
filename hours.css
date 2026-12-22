@@ -100,23 +100,45 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
 .controls { padding: 14px 32px 0; }
 .end { margin-left: auto; }
 
-/* The day, midnight to midnight, with a mark on every hour and a taller one every six. */
+/* Photo times above the line, hours below. */
 .scale { position: relative; height: 56px; margin: 34px 32px 0; }
 .scale::before {
   content: '';
   position: absolute;
-  inset: 21px 0 auto;
-  height: 15px;
-  opacity: .55;
+  inset: 28px 0 auto;
+  height: 8px;
+  opacity: .42;
   background:
-    linear-gradient(currentColor, currentColor) 0 7px / 100% 1px no-repeat,
-    linear-gradient(90deg, currentColor 1px, transparent 1px) 0 3px / calc((100% - 1px) / 24) 9px repeat-x,
-    linear-gradient(90deg, currentColor 1px, transparent 1px) 0 0 / calc((100% - 1px) / 4) 15px repeat-x;
+    linear-gradient(currentColor, currentColor) 0 0 / 100% 1px no-repeat,
+    linear-gradient(90deg, currentColor 1px, transparent 1px) 0 0 / calc((100% - 1px) / 24) 4px repeat-x,
+    linear-gradient(90deg, currentColor 1px, transparent 1px) 0 0 / calc((100% - 1px) / 4) 8px repeat-x;
 }
 .label { position: absolute; top: 37px; font-size: 16px; white-space: nowrap; }
 .label.mid { transform: translateX(-50%); }
-.hand { position: absolute; top: 9px; width: 3px; height: 25px; margin-left: -1px; background: currentColor; }
+.marks { position: absolute; inset: 0; pointer-events: none; }
+.marks i {
+  position: absolute;
+  top: 21px;
+  width: 3px;
+  height: 3px;
+  margin-left: -1.5px;
+  background: currentColor;
+  border-radius: 50%;
+  opacity: .58;
+  transform: translateY(var(--lift, 0px));
+}
+.marks .current { opacity: 1; transform: translateY(-8px) scale(1.8); }
+.marks .muted { opacity: 0; transform: translateY(5px) scale(.2); }
+.hand { position: absolute; top: 13px; width: 2px; height: 17px; margin-left: -1px; background: currentColor; }
 .time { position: absolute; top: -20px; font-weight: 700; white-space: nowrap; }
+@media (max-width: 700px) {
+  .marks i { width: 2px; height: 2px; margin-left: -1px; }
+  .marks .current { transform: translateY(-8px) scale(2.5); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .marks i { transition: transform .22s cubic-bezier(.22,.75,.3,1), opacity .22s ease; }
+  .glide .hand, .glide .time { transition: left .34s cubic-bezier(.22,.8,.24,1); }
+}
 #range {
   position: absolute;
   top: 4px;
@@ -207,38 +229,58 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
 
 /* The same controls travel between the clock and the gallery. */
 .filters, .filters [role="group"], .filters button { display: flex; align-items: center; }
-.filters { column-gap: 2em; font-size: clamp(17px, 1.28vw, 22px); }
-.filters [role="group"] { gap: 1em; }
+.filters { column-gap: 1.8em; font-size: clamp(14px, .94vw, 15px); }
+.filters [role="group"] { position: relative; gap: .9em; }
 .filters button {
-  gap: .32em;
-  min-height: 44px;
+  gap: .28em;
+  min-height: 32px;
+  font-weight: 600;
+  justify-content: center;
   text-decoration: none;
   white-space: nowrap;
   position: relative;
 }
-.filters [aria-pressed="true"] { font-weight: 700; }
-.filters button::after {
+.filters [aria-pressed="true"] { text-shadow: .025em 0 currentColor; }
+@media (hover: hover) { .filters button:hover { text-shadow: .025em 0 currentColor; } }
+.filters [role="group"]::after {
   content: '';
   position: absolute;
-  inset: auto 0 .25em;
+  top: calc(50% + .86em);
+  left: 0;
+  width: 100%;
   height: 1px;
   background: currentColor;
-  opacity: 0;
+  transform-origin: left center;
+  transform: var(--indicator, scaleX(0));
+  pointer-events: none;
 }
-.filters [aria-pressed="true"]::after { opacity: 1; }
-@media (hover: hover) { .filters button[aria-pressed="false"]:hover::after { opacity: .45; } }
 .filters svg {
-  width: 1.16em;
-  height: 1.16em;
+  width: 1.05em;
+  height: 1.05em;
   stroke: currentColor;
-  stroke-width: 1.65;
+  stroke-width: 1.7;
   stroke-linecap: round;
   fill: none;
 }
-.filters [aria-pressed="true"] :is(rect, circle) { fill: currentColor; }
+.filters :is(rect, circle) { fill: currentColor; fill-opacity: 0; }
+.filters [aria-pressed="true"] :is(rect, circle) { fill-opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .filters [role="group"]::after { transition: transform .29s cubic-bezier(.22,.8,.25,1); }
+  .filters button { transition: text-shadow .2s ease; }
+  .filters :is(rect, circle) { transition: fill-opacity .23s; }
+  .filters svg { transition: transform .32s cubic-bezier(.2,.8,.25,1); }
+  .filters [data-show][aria-pressed="false"] svg { transform: scale(.91); }
+  .filters [data-weather="sunny"][aria-pressed="false"] svg { transform: rotate(-45deg); }
+  .filters [data-weather="cloudy"][aria-pressed="false"] svg { transform: translateY(1.5px); }
+  .filters button:active svg { transform: scale(.85); }
+}
+@media (pointer: coarse), (max-width: 900px) {
+  .filters button { min-height: 44px; min-width: 44px; }
+}
 .now .filters [data-show="all"], .now .filters [data-count] { display: none; }
 .bar .filters { flex-wrap: wrap; }
-.bar .filters [data-count] { font-variant-numeric: tabular-nums; }
+.bar .filters [data-count] { min-width: 2ch; font-variant-numeric: tabular-nums; }
+.bar .filters [data-count="all"] { min-width: 3ch; }
 @media (min-width: 901px) {
   .now .filters { flex-direction: column; align-items: flex-start; }
   .text > :last-child { margin-top: auto; }
@@ -263,13 +305,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   .now .filters { padding: 4px 16px 4px 10px; column-gap: 0; }
   .now .filters [role="group"]:first-child { gap: 0; }
   .now .filters [data-show] { width: 44px; justify-content: center; }
-  .now .filters [data-show] svg { width: 23px; height: 23px; }
-  .now .filters [data-show]::after { display: none; }
+  .now .filters [data-show] svg { width: 18px; height: 18px; }
   .now .orientation { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .now .filters [role="group"]:last-child { gap: clamp(12px, 4.5vw, 22px); }
 }
 @media (max-width: 359px) {
-  .filters { font-size: 16px; }
   .bar { padding-inline: 14px; }
   .filters [role="group"] { gap: 8px; }
   .now .filters [role="group"]:last-child { gap: 12px; }

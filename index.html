@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hours — Wallpapers by Dennis Mo</title>
-<meta name="description" content="Photographs for desktop and phone, set across one day by the light in them. The page follows your clock.">
+<meta name="description" content="Photographs for desktop and phone, arranged by local capture time. The page follows your clock.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Hours — Wallpapers by Dennis Mo">
-<meta property="og:description" content="Photographs for desktop and phone, set across one day by the light in them.">
+<meta property="og:description" content="Photographs for desktop and phone, arranged by local capture time.">
 <link rel="canonical" href="https://dennismo.github.io/hours/">
 <meta property="og:url" content="https://dennismo.github.io/hours/">
 <meta property="og:image" content="https://dennismo.github.io/hours/photos/large/floating-gate.webp">
@@ -16,10 +16,10 @@
 <meta name="theme-color" content="#cab6ac">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/ysabeau.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="hours.css?v=3">
+<link rel="stylesheet" href="hours.css?v=4">
 <!-- These two run before the page draws, so it opens in the right color. -->
-<script src="photos.js?v=117"></script>
-<script src="hours.js?v=3"></script>
+<script src="photos.js?v=118"></script>
+<script src="hours.js?v=4"></script>
 </head>
 <body>
 
@@ -27,7 +27,7 @@
   <main class="text">
     <div id="intro">
       <h1 tabindex="-1">Hours</h1>
-      <p><span data-count="all">117</span> wallpapers by <a href="https://www.dennis-mo.com/">Dennis Mo</a>, set across one day by the light in them. The page follows your clock.</p>
+      <p><span data-count="all">117</span> wallpapers by <a href="https://www.dennis-mo.com/">Dennis Mo</a>, arranged by local capture time. The page follows your clock.</p>
     </div>
     <div id="filters" class="filters">
       <div role="group" aria-label="Orientation">
@@ -82,9 +82,10 @@
       <span class="label mid" style="left: 50%">noon</span>
       <span class="label mid" style="left: 75%">6 pm</span>
       <span class="label" style="right: 0"><span class="long">midnight</span><span class="short">12 am</span></span>
+      <div class="marks" id="marks" aria-hidden="true"></div>
       <i class="hand" id="hand"></i>
       <span class="time" id="time"></span>
-      <input id="range" type="range" min="0" max="1439" step="1" aria-label="Time of day">
+      <input id="range" type="range" min="0" max="86399" step="1" aria-label="Time of day">
     </div>
   </div>
 </div>

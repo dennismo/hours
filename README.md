@@ -2,7 +2,9 @@
 
 [Open Hours](https://dennismo.github.io/hours/) · [See the whole day](https://dennismo.github.io/hours/#day)
 
-Wallpapers by Dennis Mo, set across one day by the light in them. The page shows the photo for the visitor's current time and takes its colors from it.
+Wallpapers by Dennis Mo, arranged by local capture time. The clock follows the visitor’s day. Each photo appears at the time it was taken in its original location and stays until the next one starts. After the last photo, the sequence wraps to the following morning.
+
+Each dot above the timeline marks a photo in the current selection. The raised dot shows when the visible photo was taken. The line shows the time being viewed. The controls and timeline respect reduced motion preferences.
 
 Plain HTML, CSS and JavaScript. There is nothing to build or install.
 
@@ -30,7 +32,7 @@ GitHub Pages serves the root of the `main` branch. To move the site, update the 
 
 ## Change a time or a color
 
-Everything about the photos is in `photos.js`, one line each. Change `at` to move a photo to another time of day, and `bg` and `ink` to change the page and text colors. Set `weather` to `sunny`, `cloudy` or `neutral`. Use a unique start time for each photo. The order of the lines doesn't matter.
+Everything about the photos is in `photos.js`, one line each. Use `at` for the photographer’s local time in `HH:MM:SS` format. Seconds keep photos taken within the same minute in order. If the camera was set to a different time zone, use the original capture offset and the destination’s time zone on the capture date. Set `approximate: true` when the offset has to be inferred. Change `bg` and `ink` to change the page and text colors. Set `weather` to `sunny`, `cloudy` or `neutral`. Use a unique start time for each photo. The order of the lines doesn't matter.
 
 ## Add a photo
 

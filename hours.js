@@ -5,8 +5,8 @@
 //             #day            all of them, midnight to midnight
 (() => {
   const all = PHOTOS.map((p) => {
-    const [h, m] = p.at.split(':').map(Number);
-    return { ...p, start: h * 60 + m, kind: p.h > p.w ? 'phone' : 'desktop' };
+    const [h, m, s = 0] = p.at.split(':').map(Number);
+    return { ...p, start: h * 3600 + m * 60 + s, kind: p.h > p.w ? 'phone' : 'desktop' };
   }).sort((a, b) => a.start - b.start);
   const portrait = matchMedia('(max-width: 900px) and (orientation: portrait)');
   const automatic = () => portrait.matches ? 'phone' : 'desktop';
@@ -22,17 +22,23 @@
   const small = (p) => `photos/small/${p.id}.webp`;
   const large = (p) => `photos/large/${p.id}.webp`;
 
-  const clock = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-  const say = (m) => `${(Math.floor(m / 60) + 11) % 12 + 1}:${String(m % 60).padStart(2, '0')} ${m < 720 ? 'am' : 'pm'}`;
+  const clock = () => {
+    const d = new Date();
+    return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+  };
+  const say = (seconds) => {
+    const h = Math.floor(seconds / 3600), m = Math.floor(seconds / 60) % 60;
+    return (h % 12 || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' am' : ' pm');
+  };
 
-  // The last photo to have started by minute m. Before the first one starts, last night's still shows.
-  const photoAt = (m) => {
+  // Keep second precision, since two photographs can share the same minute.
+  const photoAt = (seconds) => {
     let i = photos.length - 1;
-    while (i >= 0 && photos[i].start > m) i--;
+    while (i >= 0 && photos[i].start > seconds) i--;
     return i < 0 ? photos.length - 1 : i;
   };
 
-  let view, held, index;   // 'now' or 'day'; the minute being held, or null to follow the clock; the photo showing
+  let view, held, index;   // 'now' or 'day'; the time being held, or null to follow the clock; the photo showing
 
   const read = () => {
     let id = '';
@@ -106,15 +112,54 @@
 
     const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
-    const drawTime = () => {
-      const m = held ?? clock(), at = `${m / 14.4}%`, time = $('time');
+    const scale = $('scale'), marks = $('marks');
+    const position = (seconds) => (seconds / 86400 * 100) + '%';
+    const dots = new Map(all.map((photo) => {
+      const dot = document.createElement('i');
+      dot.style.left = position(photo.start);
+      marks.append(dot);
+      return [photo, dot];
+    }));
+    let marked, previousTime, sequence;
+    const drawTime = (glide = false) => {
+      const seconds = held ?? clock(), at = position(seconds), time = $('time');
+      if (sequence !== photos) {
+        const visible = new Set(photos);
+        dots.forEach((dot, p) => dot.classList.toggle('muted', !visible.has(p)));
+        sequence = photos;
+      }
+      const active = dots.get(photos[index]);
+      if (marked !== active) {
+        marked?.classList.remove('current');
+        active.classList.add('current');
+        marked = active;
+      }
+      // Never chase the pointer or sweep backwards across the entire day at midnight.
+      scale.classList.toggle('glide', glide && Math.abs(seconds - previousTime) < 43200);
+      previousTime = seconds;
       $('hand').style.left = at;
-      set(time, say(m));
-      time.style.left = `clamp(0px, calc(${at} - ${time.offsetWidth / 2}px), calc(100% - ${time.offsetWidth}px))`;
-      range.value = m;
-      range.setAttribute('aria-valuetext', `${say(m)}, ${photos[index].title}`);
+      set(time, say(seconds));
+      const width = time.offsetWidth;
+      time.style.left = 'clamp(0px, calc(' + at + ' - ' + width / 2 + 'px), calc(100% - ' + width + 'px))';
+      range.value = seconds;
+      range.setAttribute('aria-valuetext', say(seconds) + ', ' + photos[index].title);
     };
 
+    // A small lift under the pointer makes the photo positions easier to find.
+    const hover = matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)');
+    const lift = (x) => {
+      const width = scale.clientWidth;
+      for (const p of photos) {
+        const distance = Math.abs(p.start / 86400 * width - x);
+        const dot = dots.get(p);
+        if (distance < 32) dot.style.setProperty('--lift', (-5 * (1 - distance / 32)) + 'px');
+        else dot.style.removeProperty('--lift');
+      }
+    };
+    range.addEventListener('pointermove', (e) => {
+      if (hover.matches) lift(e.clientX - scale.getBoundingClientRect().left);
+    });
+    range.addEventListener('pointerleave', () => lift(Infinity));
     const realign = () => { if (view === 'now') drawTime(); };
     window.addEventListener('resize', realign);
     document.fonts.ready.then(realign);
@@ -135,12 +180,12 @@
       }
     });
 
-    const drawNow = () => {
+    const drawNow = (glide) => {
       const p = photos[index];
       set(copy, 'Copy link');
       set($('title'), p.title);
       set($('place'), p.place);
-      set($('kind'), p.kind === 'phone' ? 'For phone' : 'For desktop');
+      set($('kind'), (p.approximate ? 'Taken around ' : 'Taken at ') + say(p.start));
       set($('size'), `${p.w} × ${p.h}, ${p.mb.toFixed(1)} MB`);
       stage.dataset.kind = p.kind;
       stage.setAttribute('aria-label', p.alt);
@@ -149,13 +194,16 @@
       save.target = save.origin === location.origin ? '' : '_blank';   // browsers only save files from the same address
       save.setAttribute('aria-label', `Download ${p.title}, ${p.mb.toFixed(1)} MB`);
       $('back').hidden = held === null;
-      drawTime();
+      drawTime(glide);
       show(p);
     };
 
     const markNow = () => {
       const now = photos[photoAt(clock())];
-      all.forEach((p, i) => set(grid.children[i].firstChild, say(p.start) + (p === now ? ', now' : '')));
+      all.forEach((p, i) => {
+        const label = (p.approximate ? '≈ ' : '') + say(p.start);
+        set(grid.children[i].firstChild, label + (p === now ? ', now' : ''));
+      });
     };
 
     const drawDay = () => {
@@ -184,7 +232,26 @@
     };
 
     const filters = $('filters');
+    const groups = [...filters.children];
+    const alignIndicators = () => {
+      for (const group of groups) {
+        const active = group.querySelector('[aria-pressed="true"]');
+        const row = group.getBoundingClientRect();
+        if (!active || !row.width) continue;
+        const rect = active.getBoundingClientRect();
+        // Keep the line short beneath compact, icon-only touch targets.
+        const width = rect.width <= 44 ? Math.min(rect.width, 22) : rect.width;
+        const left = rect.left - row.left + (rect.width - width) / 2;
+        group.style.setProperty('--indicator', 'translateX(' + left + 'px) scaleX(' + width / row.width + ')');
+      }
+    };
+    const indicatorObserver = new ResizeObserver(alignIndicators);
+    filters.querySelectorAll('[role="group"], button').forEach(el => indicatorObserver.observe(el));
+    let filterState;
     const drawFilters = (day) => {
+      const state = [view, format, weather].join('/');
+      if (state === filterState) return;
+      filterState = state;
       const anchor = day ? $('bar').querySelector('h1') : $('intro');
       if (anchor.nextElementSibling !== filters) anchor.after(filters);
       for (const b of filters.querySelectorAll('button')) {
@@ -198,10 +265,11 @@
           set(el, String(kind === 'all' ? available.length : available.filter((p) => p.kind === kind).length));
         }
       }
+      alignIndicators();
     };
     set($('intro').querySelector('[data-count]'), String(all.length));
 
-    const draw = () => {
+    const draw = (glide = true) => {
       const p = photos[index], day = view === 'day';
       paint(p);
       $('now').hidden = day;
@@ -209,7 +277,7 @@
       document.title = day ? 'The whole day — Hours by Dennis Mo' :
         held === null ? 'Hours — Wallpapers by Dennis Mo' : `${p.title} — Hours by Dennis Mo`;
       drawFilters(day);
-      if (day) drawDay(); else drawNow();
+      if (day) drawDay(); else drawNow(glide);
     };
 
     // Links change the address, and the page follows it, so Back and shared links work.
@@ -244,9 +312,18 @@
     range.addEventListener('input', () => {
       held = Number(range.value);
       index = photoAt(held);
-      draw();
+      draw(false);
     });
     range.addEventListener('change', keep);
+    range.addEventListener('keydown', (e) => {
+      const delta = { ArrowLeft: -60, ArrowRight: 60, ArrowUp: 60, ArrowDown: -60 }[e.key];
+      if (!delta) return;
+      e.preventDefault();
+      held = Math.min(86399, Math.max(0, Number(range.value) + delta));
+      index = photoAt(held);
+      keep();
+      draw();
+    });
 
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.target === range) return;
@@ -286,17 +363,21 @@
 
     // Follow the clock while the page stays open.
     const tick = () => {
-      if (view === 'day') return markNow();
+      if (view === 'day') {
+        const now = photoAt(clock());
+        if (index !== now) { index = now; markNow(); }
+        return;
+      }
       if (held !== null) return;
       const i = photoAt(clock());
       if (i === index) return drawTime();
       index = i;
       draw();
     };
-    setInterval(tick, 5000);
+    setInterval(tick, 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 
-    draw();
+    draw(false);
 
     // Fetch the small files once the page is quiet, so dragging through the day is instant.
     addEventListener('load', () => setTimeout(() => {
