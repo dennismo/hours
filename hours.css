@@ -305,7 +305,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
 .grid[data-show='all'] .tile { aspect-ratio: 7 / 8; gap: 12px; }
 .grid:is([data-show='phone'],[data-show='all']) img { height: 0; flex: 1; }
 
-.noscript { padding: 28px 32px; }
 
 @media (max-width: 900px) {
   .now { display: flex; flex-direction: column; }
@@ -382,16 +381,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   .controls { padding-inline: 15px; }
 }
 
-/* Keep a usable starting point if scripts or a photo fail to load. */
-#startup {
-  position: fixed;
-  inset: 0;
-  padding: 8vh 20px;
-  text-align: center;
-  animation: appear .25s .35s both;
-}
-#startup p { margin: .4em 0; }
-#startup img { margin-top: 1em; max-width: 90%; max-height: 60vh; }
 @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
 .stage { position: relative; width: 100%; min-width: 0; align-self: center; }
 #image-error, .loading {

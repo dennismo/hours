@@ -39,6 +39,20 @@ git -C ../homepage status --short
 
 Review and remove any retired assets separately. Publish the personal site's `master` branch and this repository's `main` branch. Verify the main address and the gallery, including a direct download. The personal site's `_headers` file caches web photos and fonts. Give a replacement image a fresh filename if it needs to appear immediately.
 
+## First photograph
+
+The HTML requests the matching thumbnail as soon as it knows the local time, theme and orientation. A tiny embedded WebP of the same photograph fills the frame while that request is in progress. The viewer reuses the thumbnail and replaces it with the large copy when it is ready.
+
+After changing photos, times, colors or timeline selections, regenerate the embedded data **before publishing**. This editing step uses Node.js and Sharp. The live page and local viewer still run without dependencies.
+
+```sh
+npm install --no-save --no-package-lock sharp@0.35.6
+node tools/previews.cjs
+node tools/previews.cjs --check
+```
+
+Commit the updated `index.html` together with the changed files. Bump the corresponding query version in the HTML when changing a script or stylesheet. Only the web files listed above need to go into the personal site.
+
 ## Edit the collection
 
 Each line of `photos.js` describes one photograph. The `at` field is the local capture time at the place pictured in `HH:MM:SS`. Derive it from the recorded capture offset and the destination’s time zone on the date of capture. Use `approximate: true` for an inferred offset. These photos are labeled “taken around”. The page and type colors come from `bg` and `ink`.

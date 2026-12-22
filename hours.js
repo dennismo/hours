@@ -156,6 +156,10 @@
   document.addEventListener('DOMContentLoaded', () => {
     const $ = (id) => document.getElementById(id);
     const stage = $('photo'), save = $('save'), range = $('range'), grid = $('grid');
+    // Keep the startup image underneath the first decoded layer. It is
+    // retired by the same code as any other outgoing photograph.
+    const first = $('first-photo');
+    if (view === 'now' && first?.dataset.id === photos[index].id) stage.prepend(first);
 
     // A decoded frame covers the old one. Fading both would wash the
     // photograph with the page colour, especially on dark-to-light cuts.
@@ -196,10 +200,10 @@
       };
       // Bound overlapping transitions during very fast scrubs.
       while (stage.childElementCount > 4) stage.firstElementChild.nextElementSibling.remove();
-      if (layer.animate) {
-        const duration = !previous ? 320 : scrub ? 145 : playing ? 760 : 540;
+      if (layer.animate && !img.classList.contains('ready')) {
+        const duration = !previous ? 230 : scrub ? 145 : playing ? 760 : 540;
         const animation = layer.animate(
-          [{ opacity: previous ? 0 : .68 }, { opacity: 1 }],
+          [{ opacity: previous || first?.isConnected ? 0 : .68 }, { opacity: 1 }],
           { duration, easing: scrub ? 'ease-out' : 'cubic-bezier(.36,0,.18,1)' }
         );
         animation.onfinish = retire;
@@ -272,11 +276,16 @@
       };
       const fetchImage = (full) => {
         if (!current()) return;
-        const img = new Image();
+        // Reuse the actual request started in the HTML, including cache hits
+        // that finished before this script and errors that need the large copy.
+        const opening = !full && !retry && first?.isConnected && first.dataset.id === p.id
+          ? first.querySelector('.initial') : null;
+        const img = opening || new Image();
         img.alt = '';
         img.decoding = 'async';
         if (!full) img.fetchPriority = 'high';
         img.onload = async () => {
+          img.onload = img.onerror = null;
           if (!current() || fullSize) return;
           try { await img.decode(); } catch { /* A loaded image can still be painted. */ }
           if (!current() || fullSize || !img.naturalWidth) return;
@@ -293,7 +302,8 @@
           if (full) warm = setTimeout(warmNeighbours, 240);
         };
         img.onerror = () => { if (++failures === 2) unavailable(); };
-        img.src = (full ? large(p) : small(p)) + (retry ? '?retry=' + Date.now() : '');
+        if (!opening) img.src = (full ? large(p) : small(p)) + (retry ? '?retry=' + Date.now() : '');
+        else if (img.complete) (img.naturalWidth ? img.onload : img.onerror)();
       };
       // Start from the exact, already decoded tile. It can remain on screen
       // through a slow download or a failure of the larger copy.
@@ -308,7 +318,7 @@
         fetchImage(true);
         return;
       }
-      waiting = setTimeout(() => { if (current() && !shown) loading.hidden = false; }, 500);
+      waiting = setTimeout(() => { if (current() && !shown) loading.hidden = false; }, first?.isConnected ? 1800 : 500);
       timeout = setTimeout(unavailable, 9000);
       fetchImage(false);
       if (scrub) settle = setTimeout(() => fetchImage(true), 115);
